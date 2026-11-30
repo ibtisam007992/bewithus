@@ -10023,6 +10023,42 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
   if(typeof applyStaffLogin==='function'){ const a=applyStaffLogin; applyStaffLogin=function(){ const r=a.apply(this,arguments); setTimeout(refresh,1500); return r; }; window.applyStaffLogin=applyStaffLogin; }
 })();
 </script>
+<script>
+/* اسم الطالبة يظهر دائماً في رسالة ولي الأمر، حتى لو كُتبت الرسالة أو القالب بصيغة عامة مثل «ولي الأمر الكريم» */
+(function(){
+  const norm=t=>String(t||'').replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
+  window.knEnsureStudentName=function(text,name){
+    text=String(text||''); name=String(name||'').trim();
+    if(!text.trim()||!name) return text;
+    const toks=norm(name).split(' ').filter(Boolean); const key=toks.slice(0,2).join(' ');
+    if(key && norm(text).includes(key)) return text;
+    if(/ول[يى]\s*ال[أا]مر\s*الكريم/.test(text)) return text.replace(/ول[يى]\s*ال[أا]مر\s*الكريم/,'ولي أمر الطالبة '+name+' الكريم');
+    if(/ول[يى]\s*[أا]مر\s*الطالبة\s*[:،,]?/.test(text)) return text.replace(/ول[يى]\s*[أا]مر\s*الطالبة\s*[:،,]?/,'ولي أمر الطالبة: '+name+'،');
+    if(/[أا]ولياء\s*ال[أا]مور\s*الكرام/.test(text)) return text.replace(/[أا]ولياء\s*ال[أا]مور\s*الكرام/,'ولي أمر الطالبة '+name+' الكريم');
+    const lines=text.split('\n');
+    if(/^\s*السلام عليكم/.test(lines[0])){ lines.splice(1,0,'ولي أمر الطالبة: '+name); return lines.join('\n'); }
+    return 'ولي أمر الطالبة: '+name+'\n'+text;
+  };
+  if(typeof sendWhatsApp==='function'){
+    const s0=sendWhatsApp;
+    sendWhatsApp=function(){ try{ const ta=document.getElementById('whatsapp-text'); if(ta && selectedStudent) ta.value=knEnsureStudentName(ta.value, selectedStudent.name); }catch(e){} return s0.apply(this,arguments); };
+    window.sendWhatsApp=sendWhatsApp;
+  }
+  if(typeof composeMessageForStudent==='function'){
+    const c0=composeMessageForStudent;
+    composeMessageForStudent=function(type,student){ const m=c0.apply(this,arguments); return student?knEnsureStudentName(m,student.name):m; };
+    window.composeMessageForStudent=composeMessageForStudent;
+  }
+  if(typeof openNextBulkMessage==='function'){
+    const b0=openNextBulkMessage;
+    openNextBulkMessage=function(){
+      try{ if(bulkCustomMessages && Array.isArray(bulkQueue)) bulkQueue.forEach(st=>{ if(st && bulkCustomMessages[st.id]) bulkCustomMessages[st.id]=knEnsureStudentName(bulkCustomMessages[st.id], st.name); }); }catch(e){}
+      return b0.apply(this,arguments);
+    };
+    window.openNextBulkMessage=openNextBulkMessage;
+  }
+})();
+</script>
 <style id="omani-official-theme">
 /* ===== الهوية الرسمية: ألوان هادئة بطابع حكومي عُماني (عنابي، أخضر، ذهبي رملي) ===== */
 :root{--om-maroon:#7b1e2b;--om-maroon-d:#5e1822;--om-green:#2f5d50;--om-gold:#b08d57;--om-sand:#f4f2ee;--om-ink:#1f1d1b;--om-muted:#6b665f;--om-line:#e5e0d8}
