@@ -9934,7 +9934,7 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
     const rows = U.list.map(x=>{
       const cur = U.cur===x.id;
       let btns='';
-      if(U.tab==='pending') btns = `<button class="xw-btn" onclick="knUniOpenChat('${x.id}')">📲 فتح في واتساب</button><button class="xw-btn ${cur?'primary':''}" onclick="knUniSent('${x.id}',${cur?'true':'false'})">${cur?'✅ أُرسلت — التالية':'✅ أُرسلت'}</button><button class="xw-btn warn" onclick="knUniFail('${x.id}')">🚫 الرقم غير متوفر في واتساب</button><button class="xw-btn warn" onclick="knUniCancel('${x.id}')">✖ إلغاء</button>`;
+      if(U.tab==='pending') btns = `<button class="xw-btn" onclick="knUniOpenChat('${x.id}')">📲 فتح في واتساب</button>${certSerialOf(x.text)?`<button class="xw-btn" onclick="knUniCertImg('${x.id}')">📷 نسخ صورة الشهادة</button>`:''}<button class="xw-btn ${cur?'primary':''}" onclick="knUniSent('${x.id}',${cur?'true':'false'})">${cur?'✅ أُرسلت — التالية':'✅ أُرسلت'}</button><button class="xw-btn warn" onclick="knUniFail('${x.id}')">🚫 الرقم غير متوفر في واتساب</button><button class="xw-btn warn" onclick="knUniCancel('${x.id}')">✖ إلغاء</button>`;
       if(U.tab==='sent') btns = `<button class="xw-btn" onclick="knUniReply('${x.id}')">📝 تسجيل الرد</button>`;
       if(U.tab==='mine' && x.status==='pending') btns = `<button class="xw-btn warn" onclick="knUniCancel('${x.id}')">✖ إلغاء</button>`;
       if(U.tab==='mine' && x.status==='failed') btns = `<div class="m" style="color:#9b1c1c;width:100%">السبب: ${esc(x.reason||'رقم ولي الأمر غير متوفر في واتساب')} — الرقم: ${esc(x.phone)}</div><button class="xw-btn primary" onclick="knUniFix('${x.id}')">✏️ تصحيح الرقم وإعادة الإرسال</button>`;
@@ -9945,9 +9945,23 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
     body.innerHTML = tabs + note + (rows || `<div class="xw-empty">${U.tab==='pending'?'لا توجد رسائل بانتظار الإرسال 🎉':'لا توجد رسائل'}</div>`);
   }
   const find = id => U.list.find(x=>x.id===id);
+  function certSerialOf(text){ const m=String(text||'').match(/\/r\?c=([a-z0-9]+)/i); return m?m[1].toLowerCase():''; }
+  function certPng(serial){
+    return api('certImg',{serial}).then(r=>{ if(!r||!r.ok) throw new Error(r&&r.error||'لا توجد صورة');
+      return new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>{ const c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight; c.getContext('2d').drawImage(im,0,0); c.toBlob(b=>b?res(b):rej(new Error('blob')),'image/png'); }; im.onerror=()=>rej(new Error('صورة تالفة')); im.src='data:image/jpeg;base64,'+r.data; }); });
+  }
+  window.knUniCertImg = function(id, silent){
+    const x=find(id); const s=x&&certSerialOf(x.text); if(!s) return;
+    const p=certPng(s);
+    const done=ok=>{ if(ok){ showToast('📋 نُسخت صورة الشهادة — الصقيها في المحادثة (Ctrl+V) قبل «إرسال»'); return; }
+      p.then(b=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='شهادة_'+String(x.student||'').replace(/\s+/g,'_')+'.png'; a.click(); showToast('أُنزلت صورة الشهادة؛ أرفقيها في المحادثة'); })
+       .catch(e=>{ if(!silent) showToast('تعذر جلب صورة الشهادة: '+e.message,true); }); };
+    if(typeof knCopyImage==='function') knCopyImage(p).then(done); else done(false);
+  };
   window.knUniOpenChat = function(id){
     const x=find(id); if(!x) return;
     U.cur=id;
+    if(certSerialOf(x.text) && typeof scriptV!=='undefined' && scriptV>=20) knUniCertImg(id, true);
     const enc=encodeURIComponent(x.text);
     const u = isMobile() ? `https://api.whatsapp.com/send?phone=${x.phone}&text=${enc}` : `https://web.whatsapp.com/send?phone=${x.phone}&text=${enc}`;
     window.open(u,'kn_unified_chat');
@@ -10113,6 +10127,7 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
           <div class="prev"><canvas id="cert-canvas" width="2339" height="1654"></canvas></div>
           <div class="acts" id="cert-acts-one">
             <button class="xw-btn primary" onclick="knCertIssue()">✅ إصدار الشهادة</button>
+            <button class="xw-btn primary" onclick="knCertSendImg()">📷 إرسال الشهادة مصوّرة لولي الأمر</button>
             <button class="xw-btn" onclick="knCertShare()">📲 مشاركة الصورة</button>
             <button class="xw-btn" onclick="knCertSend()">💬 إرسال التهنئة لولي الأمر</button>
             <button class="xw-btn" onclick="knCertPNG()">⬇️ صورة PNG</button>
@@ -10251,6 +10266,8 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
     if(typeof scriptV!=='undefined' && scriptV>=19){ try{ const r=await api('certAdd',{items:[{student:o.name,phone,cls:o.cls,subject:o.subject,type:C.type,typeLabel:TYPES[C.type].title,reason:o.reason}]}); if(r&&r.ok) serial=r.serials[0]; }catch(e){} }
     if(!serial){ status('صدرت الشهادة دون رقم تحقق (السكربت غير محدّث إلى الإصدار 19 أو لا يوجد اتصال).'); }
     C.serial=serial; C.issuedKey=key(); await drawCert($('cert-canvas'),opts());
+    C.imgUp=null;
+    if(serial && typeof scriptV!=='undefined' && scriptV>=20){ C.imgUp=knCertJpeg($('cert-canvas')).then(data=>api('certImgSave',{serial,data})).then(r=>(r&&r.ok)?r:null).catch(()=>null); }
     if(serial) status('صدرت الشهادة برقم KM-'+serial.slice(1).toUpperCase()+' ✓ شاركي الصورة أو أرسلي التهنئة لولي الأمر.');
     try{ localStorage.setItem('kn_cert_count', String((+localStorage.getItem('kn_cert_count')||0)+1)); }catch(e){}
   };
@@ -10276,6 +10293,47 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
     if(typeof syncTeacherSignatureInTextarea==='function') syncTeacherSignatureInTextarea();
     showToast('جُهّزت رسالة التهنئة؛ اضغطي «إرسال» ثم أرفقي صورة الشهادة في المحادثة');
     ta.scrollIntoView({behavior:'smooth',block:'center'});
+  };
+  // صورة مصغرة (1600px) لحفظها في Drive وإرفاقها من الصادر الموحّد
+  window.knCertJpeg=function(cv){ return new Promise(res=>{ const w=1600, h=Math.round(cv.height*w/cv.width); const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(cv,0,0,w,h); res(c.toDataURL('image/jpeg',0.85)); }); };
+  window.knCopyImage=function(pngPromise){
+    if(navigator.clipboard && window.ClipboardItem){ try{ return navigator.clipboard.write([new ClipboardItem({'image/png':pngPromise})]).then(()=>true,()=>false); }catch(e){} }
+    return Promise.resolve(false);
+  };
+  // إرسال الشهادة مصوّرة: الحاسوب ← تُنسخ الصورة وتُفتح محادثة ولي الأمر فتلصقها المعلمة (Ctrl+V)
+  // الجوال ← قائمة المشاركة (واتساب) بالصورة والتهنئة. وعند تفعيل الرقم الموحّد تذهب للصادر ومعها الصورة.
+  window.knCertSendImg=async function(){
+    const o0=opts(); if(!o0.name){ showToast('اكتبي اسم الطالبة',true); return; }
+    if(!selectedStudent || selectedStudent.name!==o0.name){ showToast('اختاري الطالبة نفسها من قائمة الصف أولاً لإرسال الشهادة إلى ولي أمرها',true); return; }
+    const uni = !!(window.KN_UNI && window.KN_UNI.on);
+    const mobile = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
+    const ready = (async()=>{ if(!C.serial || C.issuedKey!==key()) await knCertIssue(); return blob($('cert-canvas')); })();
+    let copied=null;
+    if(!uni && !mobile) copied = knCopyImage(ready);
+    const png = await ready; const o=opts();
+    const text = congrats(o);
+    if(!uni && mobile && navigator.canShare){
+      const file=new File([png],fname(o),{type:'image/png'});
+      if(navigator.canShare({files:[file]})){
+        try{ await navigator.share({files:[file],text}); }
+        catch(e){ if(e && e.name==='AbortError') return; showToast('اضغطي الزر مرة أخرى لفتح قائمة المشاركة',true); return; }
+        // تسجيل الرسالة في الأرشيف كرسالة ثناء (دون فتح واتساب مرة ثانية)
+        const ta=$('whatsapp-text'); ta.value=text; try{ activeTemplateType='praise'; }catch(e){}
+        const wo=window.open; window.open=function(){ return null; }; try{ sendWhatsApp('mobile'); } finally { window.open=wo; }
+        closeDialog('cert-dialog'); return;
+      }
+    }
+    let saved=null;
+    if(uni && C.imgUp){ status('جاري حفظ صورة الشهادة…'); saved=await C.imgUp; }
+    const ta=$('whatsapp-text'); if(!ta) return; ta.value=text;
+    try{ activeTemplateType='praise'; }catch(e){}
+    if(typeof syncTeacherSignatureInTextarea==='function') syncTeacherSignatureInTextarea();
+    closeDialog('cert-dialog');
+    sendWhatsApp(mobile?'mobile':'web');
+    if(uni){ setTimeout(()=>showToast(saved ? 'أُرسلت التهنئة للصادر الموحّد، وستُرفق صورة الشهادة عند إرسالها من رقم المدرسة' : 'أُرسلت التهنئة للصادر الموحّد دون الصورة (تحتاج سكربت الإصدار 20)'),1200); return; }
+    const ok = copied ? await copied : false;
+    if(ok) showToast('📋 نُسخت صورة الشهادة — في محادثة ولي الأمر اضغطي Ctrl+V ثم «إرسال»');
+    else { knCertPNG(); showToast('أُنزلت صورة الشهادة؛ اسحبيها إلى محادثة ولي الأمر في واتساب ثم أرسلي'); }
   };
   window.knCertBulk=async function(){
     if(!C.many.length){ showToast('لا توجد طالبات محددات',true); return; }
