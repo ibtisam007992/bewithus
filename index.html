@@ -10129,7 +10129,7 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
             <button class="xw-btn primary" onclick="knCertIssue()">✅ إصدار الشهادة</button>
             <button class="xw-btn primary" onclick="knCertSendImg()">📷 إرسال الشهادة مصوّرة لولي الأمر</button>
             <button class="xw-btn" onclick="knCertShare()">📲 مشاركة الصورة</button>
-            <button class="xw-btn" onclick="knCertSend()">💬 إرسال التهنئة لولي الأمر</button>
+            <button class="xw-btn" onclick="knCertSend()">💬 تهنئة نصية مع رابط الشهادة</button>
             <button class="xw-btn" onclick="knCertPNG()">⬇️ صورة PNG</button>
             <button class="xw-btn" onclick="knCertPDF()">📄 PDF</button>
             <button class="xw-btn" onclick="knCertPrint()">🖨️ طباعة</button>
@@ -10284,9 +10284,11 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
   };
   function congrats(o){ const T=TYPES[o.type]||TYPES.excellence;
     return `السلام عليكم ورحمة الله وبركاته،\nولي أمر الطالبة: ${o.name}\n\nيسعدنا أن نهديكم «${T.title}» ${T.phrase}${o.reason?'، '+o.reason.replace(/[.]+$/,''):''}. 🏅\nنبارك لكم ولها هذا التميّز، ونشكر متابعتكم الكريمة.`+(o.serial?`\n\nرابط الشهادة والتحقق منها:\n${VERIFY(o.serial)}`:''); }
-  window.knCertSend=function(){
-    const o=opts(); if(!o.serial){ if(!confirm('لم تُصدر الشهادة بعد (لا يوجد رقم تحقق). إرسال التهنئة دون رابط الشهادة؟')) return; }
-    if(!selectedStudent || selectedStudent.name!==o.name){ showToast('اختاري الطالبة نفسها من قائمة الصف أولاً لإرسال التهنئة إلى ولي أمرها',true); return; }
+  window.knCertSend=async function(){
+    const o0=opts(); if(!o0.name){ showToast('اكتبي اسم الطالبة',true); return; }
+    if(!selectedStudent || selectedStudent.name!==o0.name){ showToast('اختاري الطالبة نفسها من قائمة الصف أولاً لإرسال التهنئة إلى ولي أمرها',true); return; }
+    if(!C.serial || C.issuedKey!==key()) await knCertIssue();   // تُصدر الشهادة تلقائياً بدل السؤال
+    const o=opts();
     const ta=$('whatsapp-text'); if(!ta) return; ta.value=congrats(o);
     try{ activeTemplateType='praise'; }catch(e){}
     closeDialog('cert-dialog');
