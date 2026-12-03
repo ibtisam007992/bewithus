@@ -10059,6 +10059,254 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
   }
 })();
 </script>
+<style id="kn-cert-css">
+#cert-dialog .xw-panel{max-width:1100px}
+#cert-dialog .cg{display:grid;grid-template-columns:340px 1fr;gap:16px;align-items:start}
+@media (max-width:860px){#cert-dialog .cg{grid-template-columns:1fr}}
+#cert-dialog label{display:block;font-weight:800;font-size:13px;color:#45413c;margin:10px 0 4px}
+#cert-dialog input[type=text],#cert-dialog select,#cert-dialog textarea{width:100%;border:1px solid #d8d1c6;border-radius:12px;padding:9px 11px;font:inherit;font-size:14px;background:#fbfaf7}
+#cert-dialog textarea{min-height:84px;resize:vertical}
+#cert-dialog .types{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#cert-dialog .types button{border:1px solid #e2dacd;background:#fff;border-radius:12px;padding:8px 6px;font:inherit;font-size:13px;font-weight:700;color:#5e1822;cursor:pointer;text-align:center}
+#cert-dialog .types button.on{background:#7b1e2b;color:#fff;border-color:#7b1e2b}
+#cert-dialog .prev{background:#efe9df;border-radius:16px;padding:10px;text-align:center}
+#cert-dialog .prev canvas{width:100%;height:auto;border-radius:8px;box-shadow:0 12px 30px -12px rgba(60,30,20,.4)}
+#cert-dialog .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;justify-content:center}
+#cert-dialog .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+#cert-dialog .note{background:#f4f2ee;border-radius:10px;padding:8px 10px;font-size:12px;color:#5b564f;line-height:1.7;margin-top:8px}
+#cert-dialog .stars .row{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #e7e1d8;border-radius:12px;padding:8px 10px;margin-bottom:6px;background:#fff}
+#cert-dialog .chk{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#45413c;margin-top:8px}
+</style>
+<div id="cert-dialog" class="xw-overlay" role="dialog" aria-modal="true" aria-labelledby="cert-title">
+  <div class="xw-panel">
+    <div class="xw-head"><div><h3 id="cert-title">🏅 الشهادة المصوّرة</h3><div class="xw-sub">شهادة رسمية بهوية المدرسة، تُرسل لولي الأمر وتُسجَّل في الأرشيف</div></div>
+      <button class="xw-x" onclick="closeDialog('cert-dialog')" aria-label="إغلاق">✕</button></div>
+    <div class="xw-body">
+      <div class="tabs">
+        <button class="xw-btn primary" id="cert-tab-one" onclick="knCertTab('one')">طالبة واحدة</button>
+        <button class="xw-btn" id="cert-tab-many" onclick="knCertTab('many')">شهادات جماعية</button>
+        <button class="xw-btn" id="cert-tab-star" onclick="knCertTab('star')">⭐ نجمة الشهر</button>
+      </div>
+      <div class="cg">
+        <div>
+          <div id="cert-one-fields">
+            <label for="cert-name">اسم الطالبة</label><input type="text" id="cert-name" oninput="knCertDraw()">
+            <label for="cert-cls">الصف / الشعبة</label><input type="text" id="cert-cls" oninput="knCertDraw()">
+          </div>
+          <div id="cert-many-fields" style="display:none">
+            <div class="note" id="cert-many-info"></div>
+            <label for="cert-xlsx">أو اختاري الأعلى درجات من ملف Excel</label>
+            <input type="file" id="cert-xlsx" accept=".xlsx,.xls,.csv" onchange="knCertExcel(this)">
+            <div class="chk"><span>الحد الأدنى للنسبة:</span><input type="text" id="cert-min" value="90" style="width:70px"> %</div>
+          </div>
+          <div id="cert-star-fields" style="display:none" class="stars"><div class="note" id="cert-star-list">جاري البحث…</div></div>
+          <label>نوع الشهادة</label>
+          <div class="types" id="cert-types"></div>
+          <label for="cert-reason">سبب التكريم (يظهر في الشهادة)</label>
+          <textarea id="cert-reason" oninput="knCertDraw()" placeholder="مثال: حصولها على الدرجة الكاملة في النشاط العملي الأول"></textarea>
+          <div class="acts" style="justify-content:flex-start"><button class="xw-btn" onclick="knCertAI()">✨ صياغة السبب بالذكاء</button></div>
+          <label for="cert-subject">المادة</label><input type="text" id="cert-subject" oninput="knCertDraw()">
+          <label for="cert-teacher">اسم المُكرِّمة (المعلمة)</label><input type="text" id="cert-teacher" oninput="knCertDraw()">
+          <label for="cert-principal">مديرة المدرسة</label><input type="text" id="cert-principal" value="أ. ليلى المسهلي" oninput="knCertDraw()">
+        </div>
+        <div>
+          <div class="prev"><canvas id="cert-canvas" width="2339" height="1654"></canvas></div>
+          <div class="acts" id="cert-acts-one">
+            <button class="xw-btn primary" onclick="knCertIssue()">✅ إصدار الشهادة</button>
+            <button class="xw-btn" onclick="knCertShare()">📲 مشاركة الصورة</button>
+            <button class="xw-btn" onclick="knCertSend()">💬 إرسال التهنئة لولي الأمر</button>
+            <button class="xw-btn" onclick="knCertPNG()">⬇️ صورة PNG</button>
+            <button class="xw-btn" onclick="knCertPDF()">📄 PDF</button>
+            <button class="xw-btn" onclick="knCertPrint()">🖨️ طباعة</button>
+          </div>
+          <div class="acts" id="cert-acts-many" style="display:none">
+            <button class="xw-btn primary" onclick="knCertBulk()">✅ إصدار الشهادات (PDF واحد)</button>
+            <button class="xw-btn" onclick="knCertBulkSend()">💬 إرسال التهاني لأولياء الأمور</button>
+          </div>
+          <div class="note" id="cert-status">اختاري نوع الشهادة واكتبي السبب، ثم «إصدار الشهادة» ليُعطى لها رقم تسلسلي ورمز تحقق.</div>
+        </div>
+      </div>
+    </div>
+    <div class="xw-foot"><button class="xw-btn" onclick="closeDialog('cert-dialog')">إغلاق</button></div>
+  </div>
+</div>
+<script>
+/* v19: الشهادة المصوّرة الرسمية */
+(function(){
+  const TYPES = {
+    excellence:{label:'تفوّق دراسي', title:'شهادة تفوّق دراسي', icon:'🏆', phrase:'تقديراً لتفوّقها الدراسي وتميّزها'},
+    improve:{label:'تحسّن ملحوظ', title:'شهادة تقدير للتحسّن', icon:'📈', phrase:'تقديراً لتحسّن مستواها الملحوظ واجتهادها'},
+    discipline:{label:'انضباط وحضور', title:'شهادة الانضباط والالتزام', icon:'⏰', phrase:'تقديراً لانضباطها والتزامها بالحضور'},
+    activity:{label:'مشاركة في نشاط', title:'شهادة مشاركة متميّزة', icon:'🎖️', phrase:'تقديراً لمشاركتها المتميّزة'},
+    creative:{label:'إبداع في مشروع', title:'شهادة إبداع وابتكار', icon:'💡', phrase:'تقديراً لإبداعها وابتكارها'},
+    conduct:{label:'خُلق وسلوك قدوة', title:'شهادة الخُلق الرفيع', icon:'🌿', phrase:'تقديراً لخُلقها الرفيع وسلوكها القدوة'},
+    star:{label:'نجمة الشهر', title:'شهادة نجمة الشهر', icon:'⭐', phrase:'لاختيارها نجمةَ الشهر في صفّها'}
+  };
+  const C = { type:'excellence', serial:'', issuedKey:'', tab:'one', many:[], banner:null, qrLib:null };
+  const $ = id => document.getElementById(id);
+  const VERIFY = s => 'https://ibtisam007992.github.io/bewithus/r?c=' + s;
+  const clsLabel = () => { const t=($('active-class-display')||{}).textContent||''; const m=t.match(/(\d{1,2})\s*[\/\-]\s*(\d{1,2})/); return m? m[1]+'/'+m[2]+(/سياح/.test(t)?' سياحة':'') : ''; };
+  function loadScript(src){ return new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=rej; document.head.appendChild(s); }); }
+  function banner(){ if(C.banner) return Promise.resolve(C.banner); return new Promise(res=>{ const im=new Image(); im.onload=()=>{ C.banner=im; res(im); }; im.onerror=()=>res(null); im.src='banner_wide.webp'; }); }
+  async function qrLib(){ if(window.qrcode) return window.qrcode; try{ await loadScript('https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'); }catch(e){} return window.qrcode||null; }
+  async function pdfLib(){ if(window.jspdf) return window.jspdf.jsPDF; await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'); return window.jspdf.jsPDF; }
+  function dates(){ const d=new Date(); let h=''; try{ h=new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(d); }catch(e){}
+    const g=new Intl.DateTimeFormat('ar-OM',{day:'numeric',month:'long',year:'numeric'}).format(d); return {h,g}; }
+  function wrap(ctx,text,maxW){ const words=String(text).split(/\s+/); const lines=[]; let line=''; words.forEach(w=>{ const t=line?line+' '+w:w; if(ctx.measureText(t).width>maxW && line){ lines.push(line); line=w; } else line=t; }); if(line) lines.push(line); return lines; }
+  function ornament(ctx,x,y,s,rot){ ctx.save(); ctx.translate(x,y); ctx.rotate(rot); ctx.strokeStyle='#b08d57'; ctx.fillStyle='#b08d57'; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(s,0); ctx.moveTo(0,0); ctx.lineTo(0,s); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(s*0.32,s*0.12); ctx.lineTo(s*0.44,s*0.24); ctx.lineTo(s*0.32,s*0.36); ctx.lineTo(s*0.2,s*0.24); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(s*0.24,s*0.24,s*0.34,Math.PI*0.02,Math.PI*0.48); ctx.stroke();
+    ctx.fillStyle='#7b1e2b'; ctx.beginPath(); ctx.arc(s*0.12,s*0.12,7,0,Math.PI*2); ctx.fill(); ctx.restore(); }
+  function medal(ctx,x,y,icon){ ctx.save(); const g=ctx.createRadialGradient(x-20,y-20,10,x,y,95); g.addColorStop(0,'#f3dfb1'); g.addColorStop(1,'#b08d57');
+    ctx.fillStyle='#7b1e2b'; ctx.beginPath(); ctx.moveTo(x-60,y+40); ctx.lineTo(x-80,y+135); ctx.lineTo(x-42,y+112); ctx.lineTo(x-18,y+140); ctx.lineTo(x,y+60); ctx.fill();
+    ctx.fillStyle='#1f5e4b'; ctx.beginPath(); ctx.moveTo(x+60,y+40); ctx.lineTo(x+80,y+135); ctx.lineTo(x+42,y+112); ctx.lineTo(x+18,y+140); ctx.lineTo(x,y+60); ctx.fill();
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,92,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='#fff8e8'; ctx.lineWidth=6; ctx.beginPath(); ctx.arc(x,y,74,0,Math.PI*2); ctx.stroke();
+    ctx.font='84px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(icon,x,y+4); ctx.restore(); }
+  async function drawCert(cv,o){
+    const ctx=cv.getContext('2d'); const W=cv.width,H=cv.height; const T=TYPES[o.type]||TYPES.excellence;
+    const bg=ctx.createRadialGradient(W/2,H*0.45,200,W/2,H/2,W*0.7); bg.addColorStop(0,'#fffdf8'); bg.addColorStop(1,'#f3ece0'); ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+    ctx.save(); ctx.globalAlpha=0.05; ctx.fillStyle='#7b1e2b'; for(let y=140;y<H-140;y+=70){ for(let x=140+((y/70)%2)*35;x<W-140;x+=70){ ctx.beginPath(); ctx.moveTo(x,y-10); ctx.lineTo(x+10,y); ctx.lineTo(x,y+10); ctx.lineTo(x-10,y); ctx.fill(); } } ctx.restore();
+    ctx.strokeStyle='#7b1e2b'; ctx.lineWidth=18; ctx.strokeRect(46,46,W-92,H-92);
+    ctx.strokeStyle='#b08d57'; ctx.lineWidth=5; ctx.strokeRect(80,80,W-160,H-160); ctx.lineWidth=2; ctx.strokeRect(96,96,W-192,H-192);
+    ornament(ctx,110,110,170,0); ornament(ctx,W-110,110,170,Math.PI/2); ornament(ctx,W-110,H-110,170,Math.PI); ornament(ctx,110,H-110,170,-Math.PI/2);
+    const b=await banner(); if(b){ const bw=1880, bh=bw*b.height/b.width; ctx.drawImage(b,(W-bw)/2,130,bw,bh); }
+    ctx.textAlign='center'; ctx.textBaseline='alphabetic'; ctx.direction='rtl';
+    ctx.fillStyle='#5e1822'; ctx.font='800 118px Cairo, Tajawal, sans-serif'; ctx.fillText(T.title,W/2,540);
+    ctx.strokeStyle='#b08d57'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(W/2-420,580); ctx.lineTo(W/2-60,580); ctx.moveTo(W/2+60,580); ctx.lineTo(W/2+420,580); ctx.stroke();
+    ctx.fillStyle='#b08d57'; ctx.beginPath(); ctx.moveTo(W/2,566); ctx.lineTo(W/2+14,580); ctx.lineTo(W/2,594); ctx.lineTo(W/2-14,580); ctx.fill();
+    ctx.fillStyle='#3a332e'; ctx.font='500 52px Tajawal, sans-serif'; ctx.fillText('تتشرّف مدرسة خولة بنت حكيم للبنات (9–12) بمنح الطالبة',W/2,690);
+    ctx.fillStyle='#1f5e4b'; ctx.font='800 104px Cairo, Tajawal, sans-serif'; ctx.fillText(o.name||'اسم الطالبة',W/2,830);
+    const nw=Math.min(1300,ctx.measureText(o.name||'اسم الطالبة').width+120); ctx.strokeStyle='#b08d57'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(W/2-nw/2,862); ctx.lineTo(W/2+nw/2,862); ctx.stroke();
+    if(o.cls){ ctx.fillStyle='#6b625a'; ctx.font='600 44px Tajawal, sans-serif'; ctx.fillText('من الصف '+o.cls+(o.subject?' — مادة '+o.subject:''),W/2,935); }
+    ctx.fillStyle='#3a332e'; ctx.font='500 50px Tajawal, sans-serif';
+    let rs=(o.reason||'').replace(/^[،,\s]+/,'').replace(/[.。]+$/,'').trim();
+    if(rs && !/^(ل|ب|على|في|بعد|عن|من|إثر|نظير)/.test(rs)) rs = /^ال/.test(rs) ? 'ل'+rs.slice(1) : 'ل'+rs;
+    const reason=T.phrase+(rs?'، '+rs:'')+'.';
+    wrap(ctx,reason,1750).slice(0,3).forEach((l,i)=>ctx.fillText(l,W/2,1030+i*72));
+    ctx.fillStyle='#7b1e2b'; ctx.font='700 46px Tajawal, sans-serif'; ctx.fillText('متمنّين لها دوام التفوّق والنجاح',W/2,1225);
+    { const d=dates(); ctx.fillStyle='#6b625a'; ctx.font='600 32px Tajawal, sans-serif'; ctx.fillText(d.h?(d.h+' — '+d.g):d.g,W/2,1282); }
+    // signatures
+    const sig=(x,role,name)=>{ ctx.fillStyle='#8a8077'; ctx.font='600 38px Tajawal, sans-serif'; ctx.fillText(role,x,1400); ctx.strokeStyle='#cbbfae'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x-230,1470); ctx.lineTo(x+230,1470); ctx.stroke(); ctx.fillStyle='#2a2522'; ctx.font='700 42px Tajawal, sans-serif'; ctx.fillText(name||'',x,1525); };
+    sig(W-660, o.subject?('معلمة مادة '+o.subject):'المعلمة', o.teacher);
+    sig(660,'مديرة المدرسة',o.principal);
+    medal(ctx,W/2,1400,T.icon);
+    // QR + serial
+    if(o.serial){ const q=await qrLib(); if(q){ const qr=q(0,'M'); qr.addData(VERIFY(o.serial)); qr.make(); const n=qr.getModuleCount(), size=200, cell=size/n, x0=180, y0=H-170-size;
+        ctx.fillStyle='#fff'; ctx.fillRect(x0-14,y0-14,size+28,size+28); ctx.fillStyle='#2a2522'; for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(qr.isDark(r,c)) ctx.fillRect(x0+c*cell,y0+r*cell,cell+0.6,cell+0.6); }
+      ctx.save(); ctx.direction='ltr'; ctx.textAlign='left'; ctx.fillStyle='#8a8077'; ctx.font='600 26px Tajawal, sans-serif'; ctx.fillText('KM-'+o.serial.slice(1).toUpperCase(),180,H-128); ctx.restore(); }
+  }
+  function opts(student){ return { type:C.type, name:student?student.name:$('cert-name').value.trim(), cls:student?(student.cls||$('cert-cls').value.trim()):$('cert-cls').value.trim(),
+    subject:$('cert-subject').value.trim(), reason:$('cert-reason').value.trim(), teacher:$('cert-teacher').value.trim(), principal:$('cert-principal').value.trim(), serial:student?student.serial:C.serial }; }
+  const key = () => JSON.stringify([C.type,$('cert-name').value,$('cert-cls').value,$('cert-reason').value,$('cert-subject').value]);
+  let drawT=null;
+  window.knCertDraw=function(){ clearTimeout(drawT); drawT=setTimeout(()=>{ if(C.serial && key()!==C.issuedKey){ C.serial=''; status('عُدّلت البيانات بعد الإصدار؛ اضغطي «إصدار الشهادة» مرة أخرى لرقم تسلسلي جديد.'); } drawCert($('cert-canvas'),opts()); },120); };
+  function status(t){ $('cert-status').textContent=t; }
+  function renderTypes(){ $('cert-types').innerHTML=Object.keys(TYPES).map(k=>`<button type="button" class="${k===C.type?'on':''}" onclick="knCertType('${k}')">${TYPES[k].icon} ${TYPES[k].label}</button>`).join(''); }
+  window.knCertType=function(k){ C.type=k; renderTypes(); knCertDraw(); };
+  window.knCertTab=function(t){ C.tab=t; ['one','many','star'].forEach(x=>{ $('cert-tab-'+x).classList.toggle('primary',x===t); });
+    $('cert-one-fields').style.display=t==='many'?'none':''; $('cert-many-fields').style.display=t==='many'?'':'none'; $('cert-star-fields').style.display=t==='star'?'':'none';
+    $('cert-acts-one').style.display=t==='many'?'none':''; $('cert-acts-many').style.display=t==='many'?'':'none';
+    if(t==='many') manyFromSelection(); if(t==='star') loadStars(); };
+  function manyFromSelection(){ const ids=(typeof bulkSelectedIds!=='undefined')?Array.from(bulkSelectedIds):[]; if(ids.length && !C.many.length) C.many=students.filter(s=>ids.includes(s.id)).map(s=>({id:s.id,name:s.name,phone:s.phone,cls:clsLabel()}));
+    $('cert-many-info').innerHTML = C.many.length ? `سيتم إصدار <b>${C.many.length}</b> شهادة: ${C.many.slice(0,8).map(s=>s.name.split(' ')[0]).join('، ')}${C.many.length>8?'…':''}` : 'حدّدي الطالبات بعلامة ✓ في قائمة الصف ثم افتحي هذه النافذة، أو اختاري ملف Excel بالدرجات.';
+    if(C.many[0]) drawCert($('cert-canvas'),Object.assign(opts(),{name:C.many[0].name,cls:C.many[0].cls,serial:''})); }
+  window.knCertExcel=async function(inp){
+    const f=inp.files&&inp.files[0]; if(!f) return; if(typeof XLSX==='undefined'){ showToast('مكتبة Excel لم تُحمّل بعد، حاولي بعد ثوانٍ',true); return; }
+    const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}); const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
+    const min=parseFloat(($('cert-min').value||'90').replace(/[^\d.]/g,''))||90;
+    const norm=t=>String(t||'').replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,'');
+    let nameCol=-1, gradeCol=-1, maxV=0;
+    rows.slice(0,40).forEach(r=>r.forEach((v,i)=>{ if(nameCol<0 && /[؀-ۿ]{2,}\s+[؀-ۿ]{2,}/.test(String(v))) nameCol=i; }));
+    const numCols={}; rows.forEach(r=>r.forEach((v,i)=>{ const n=parseFloat(v); if(i!==nameCol && !isNaN(n) && String(v).trim()!==''){ (numCols[i]=numCols[i]||[]).push(n); } }));
+    Object.keys(numCols).forEach(i=>{ if(numCols[i].length>(numCols[gradeCol]||[]).length) gradeCol=+i; }); if(gradeCol>=0) maxV=Math.max(...numCols[gradeCol]);
+    if(nameCol<0||gradeCol<0){ showToast('لم أجد عمود الأسماء أو الدرجات في الملف',true); return; }
+    const total=maxV>20?100:(maxV>10?20:10);
+    const picked=[]; rows.forEach(r=>{ const nm=String(r[nameCol]||'').trim(), g=parseFloat(r[gradeCol]); if(!nm||isNaN(g)) return; if(g/total*100>=min){ const st=students.find(s=>norm(s.name)===norm(nm)||norm(s.name).startsWith(norm(nm))||norm(nm).startsWith(norm(s.name))); picked.push({id:st&&st.id,name:st?st.name:nm,phone:st&&st.phone,cls:clsLabel(),grade:g+' من '+total}); } });
+    C.many=picked; manyFromSelection(); showToast(`اختيرت ${picked.length} طالبة بنسبة ${min}% فأكثر`);
+  };
+  async function loadStars(){
+    const box=$('cert-star-list'); box.textContent='جاري البحث عن نجمات الشهر…';
+    if(!(typeof scriptV!=='undefined'&&scriptV>=19)){ box.textContent='تحتاج هذه الميزة تحديث سكربت الردود إلى الإصدار 19.'; return; }
+    try{ const r=await api('starOfMonth'); const it=(r&&r.ok&&r.items)||[];
+      if(!it.length){ box.textContent='لا توجد ترشيحات بعد هذا الشهر (تُرشَّح الطالبة الأكثر رسائل ثناء في صفها، برسالتين على الأقل).'; return; }
+      box.innerHTML='<b>ترشيحات نجمة الشهر</b> (الأكثر رسائل ثناء في كل صف):<br>'+it.map((x,i)=>`<div class="row"><span>${x.cls} — <b>${x.student.replace(/[<>&]/g,'')}</b> <small>(${x.count} رسائل ثناء)</small></span><button class="xw-btn primary" onclick="knCertStar(${i})">إصدار</button></div>`).join('');
+      C.stars=it;
+    }catch(e){ box.textContent='تعذر جلب الترشيحات.'; }
+  }
+  window.knCertStar=function(i){ const x=C.stars[i]; if(!x) return; $('cert-name').value=x.student; $('cert-cls').value=x.cls; C.type='star'; renderTypes();
+    const st=students.find(s=>s.name===x.student); if(st && typeof selectStudent==='function') selectStudent(st);
+    if(!$('cert-reason').value) $('cert-reason').value='بعد تميّزها المستمر وثناء معلماتها خلال هذا الشهر'; C.starPhone=x.phone; knCertTab('one'); knCertDraw(); };
+  window.knCertAI=async function(){
+    if(typeof geminiText!=='function'){ showToast('المساعد الذكي غير متاح',true); return; }
+    const T=TYPES[C.type]; status('جاري صياغة السبب…');
+    try{ const t=await geminiText('اكتب عبارة سبب تكريم قصيرة جداً (من 8 إلى 16 كلمة) بالعربية الفصحى لشهادة مدرسية لطالبة، تبدأ بكلمة مثل «لـ» أو «بعد» أو «على»، دون اسم الطالبة ودون علامات تنصيص أو نقطة في آخرها، ودون اختراع درجات أو تواريخ.',
+      `نوع الشهادة: ${T.title}. المادة: ${$('cert-subject').value||'—'}. ملاحظة المعلمة: ${$('cert-reason').value||'لا توجد'}`,0.7);
+      $('cert-reason').value=t.split('\n')[0].replace(/["«»]/g,'').trim(); knCertDraw(); status('صيغ السبب ✓ يمكنكِ تعديله.'); }catch(e){ status('تعذرت الصياغة: '+e.message); }
+  };
+  window.knCertIssue=async function(){
+    const o=opts(); if(!o.name){ showToast('اكتبي اسم الطالبة',true); return; }
+    const phone = (selectedStudent && selectedStudent.name===o.name) ? selectedStudent.phone : (C.starPhone||'');
+    let serial='';
+    if(typeof scriptV!=='undefined' && scriptV>=19){ try{ const r=await api('certAdd',{items:[{student:o.name,phone,cls:o.cls,subject:o.subject,type:C.type,typeLabel:TYPES[C.type].title,reason:o.reason}]}); if(r&&r.ok) serial=r.serials[0]; }catch(e){} }
+    if(!serial){ status('صدرت الشهادة دون رقم تحقق (السكربت غير محدّث إلى الإصدار 19 أو لا يوجد اتصال).'); }
+    C.serial=serial; C.issuedKey=key(); await drawCert($('cert-canvas'),opts());
+    if(serial) status('صدرت الشهادة برقم KM-'+serial.slice(1).toUpperCase()+' ✓ شاركي الصورة أو أرسلي التهنئة لولي الأمر.');
+    try{ localStorage.setItem('kn_cert_count', String((+localStorage.getItem('kn_cert_count')||0)+1)); }catch(e){}
+  };
+  function blob(cv){ return new Promise(r=>cv.toBlob(r,'image/png')); }
+  function fname(o){ return ('شهادة_'+(o.name||'طالبة')).replace(/\s+/g,'_')+'.png'; }
+  window.knCertPNG=async function(){ const b=await blob($('cert-canvas')); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=fname(opts()); a.click(); };
+  window.knCertPrint=function(){ const url=$('cert-canvas').toDataURL('image/jpeg',0.95); const w=window.open('','_blank'); if(!w) return; w.document.write(`<html><head><title>شهادة</title><style>@page{size:A4 landscape;margin:0}body{margin:0}img{width:100vw;height:100vh;object-fit:contain}</style></head><body><img src="${url}" onload="setTimeout(()=>print(),300)"></body></html>`); w.document.close(); };
+  window.knCertPDF=async function(){ try{ const J=await pdfLib(); const pdf=new J({orientation:'landscape',unit:'mm',format:'a4'}); pdf.addImage($('cert-canvas').toDataURL('image/jpeg',0.92),'JPEG',0,0,297,210); pdf.save(fname(opts()).replace('.png','.pdf')); }catch(e){ showToast('تعذر إنشاء PDF، استخدمي «طباعة» ثم «حفظ PDF»',true); } };
+  window.knCertShare=async function(){
+    const o=opts(); const b=await blob($('cert-canvas')); const file=new File([b],fname(o),{type:'image/png'});
+    const text=congrats(o);
+    if(navigator.canShare && navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file],text}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
+    knCertPNG(); showToast('أُنزلت صورة الشهادة؛ أرفقيها في محادثة ولي الأمر على واتساب (المشاركة المباشرة متاحة من الجوال)');
+  };
+  function congrats(o){ const T=TYPES[o.type]||TYPES.excellence;
+    return `السلام عليكم ورحمة الله وبركاته،\nولي أمر الطالبة: ${o.name}\n\nيسعدنا أن نهديكم «${T.title}» ${T.phrase}${o.reason?'، '+o.reason.replace(/[.]+$/,''):''}. 🏅\nنبارك لكم ولها هذا التميّز، ونشكر متابعتكم الكريمة.`+(o.serial?`\n\nرابط الشهادة والتحقق منها:\n${VERIFY(o.serial)}`:''); }
+  window.knCertSend=function(){
+    const o=opts(); if(!o.serial){ if(!confirm('لم تُصدر الشهادة بعد (لا يوجد رقم تحقق). إرسال التهنئة دون رابط الشهادة؟')) return; }
+    if(!selectedStudent || selectedStudent.name!==o.name){ showToast('اختاري الطالبة نفسها من قائمة الصف أولاً لإرسال التهنئة إلى ولي أمرها',true); return; }
+    const ta=$('whatsapp-text'); if(!ta) return; ta.value=congrats(o);
+    try{ activeTemplateType='praise'; }catch(e){}
+    closeDialog('cert-dialog');
+    if(typeof syncTeacherSignatureInTextarea==='function') syncTeacherSignatureInTextarea();
+    showToast('جُهّزت رسالة التهنئة؛ اضغطي «إرسال» ثم أرفقي صورة الشهادة في المحادثة');
+    ta.scrollIntoView({behavior:'smooth',block:'center'});
+  };
+  window.knCertBulk=async function(){
+    if(!C.many.length){ showToast('لا توجد طالبات محددات',true); return; }
+    status('جاري إصدار '+C.many.length+' شهادة…');
+    let serials=[];
+    if(typeof scriptV!=='undefined' && scriptV>=19){ try{ const r=await api('certAdd',{items:C.many.map(s=>({student:s.name,phone:s.phone||'',cls:s.cls,subject:$('cert-subject').value.trim(),type:C.type,typeLabel:TYPES[C.type].title,reason:(s.grade?($('cert-reason').value.trim()||'حصولها على '+s.grade):$('cert-reason').value.trim())}))}); if(r&&r.ok) serials=r.serials; }catch(e){} }
+    let J=null; try{ J=await pdfLib(); }catch(e){}
+    const cv=document.createElement('canvas'); cv.width=2339; cv.height=1654;
+    const pdf=J?new J({orientation:'landscape',unit:'mm',format:'a4'}):null; const imgs=[];
+    for(let i=0;i<C.many.length;i++){ const s=C.many[i]; s.serial=serials[i]||''; await drawCert(cv,Object.assign(opts(),{name:s.name,cls:s.cls,serial:s.serial,reason:(s.grade&&!$('cert-reason').value.trim())?('حصولها على '+s.grade):$('cert-reason').value.trim()}));
+      const u=cv.toDataURL('image/jpeg',0.9); if(pdf){ if(i) pdf.addPage(); pdf.addImage(u,'JPEG',0,0,297,210); } else imgs.push(u); status(`(${i+1}/${C.many.length})`); }
+    if(pdf) pdf.save('شهادات_'+(clsLabel()||'الصف').replace(/\W+/g,'_')+'.pdf');
+    else { const w=window.open('','_blank'); if(w){ w.document.write('<html><head><style>@page{size:A4 landscape;margin:0}body{margin:0}img{width:100vw;height:100vh;object-fit:contain;page-break-after:always}</style></head><body>'+imgs.map(u=>`<img src="${u}">`).join('')+'<script>setTimeout(()=>print(),600)<\/script></body></html>'); w.document.close(); } }
+    status('صدرت '+C.many.length+' شهادة ✓ يمكنكِ الآن «إرسال التهاني لأولياء الأمور».');
+  };
+  window.knCertBulkSend=function(){
+    const list=C.many.filter(s=>s.id); if(!list.length){ showToast('لا توجد طالبات من قائمة الصف لإرسال التهاني',true); return; }
+    try{ bulkSelectedIds=new Set(list.map(s=>s.id)); bulkCustomMessages={}; list.forEach(s=>{ bulkCustomMessages[s.id]=congrats(Object.assign(opts(),{name:s.name,serial:s.serial||'',reason:(s.grade&&!$('cert-reason').value.trim())?('حصولها على '+s.grade):$('cert-reason').value.trim()})); }); activeTemplateType='praise'; }catch(e){}
+    closeDialog('cert-dialog'); if(typeof sendBulkWhatsApp==='function') sendBulkWhatsApp('web');
+  };
+  window.knCertOpen=function(){
+    C.serial=''; C.issuedKey=''; C.many=[]; C.starPhone='';
+    $('cert-name').value=selectedStudent?selectedStudent.name:''; $('cert-cls').value=clsLabel();
+    $('cert-subject').value=(typeof currentSubjectName!=='undefined'&&currentSubjectName)||''; $('cert-teacher').value=(typeof loggedInStaff!=='undefined'&&loggedInStaff&&loggedInStaff.name)||(typeof currentTeacherName!=='undefined'?currentTeacherName:'')||'';
+    $('cert-reason').value=''; renderTypes(); openDialog('cert-dialog'); knCertTab('one'); knCertDraw();
+    status('اختاري نوع الشهادة واكتبي السبب، ثم «إصدار الشهادة» ليُعطى لها رقم تسلسلي ورمز تحقق.');
+  };
+  window.generateAiCard=function(){ knCertOpen(); };
+  try{ generateAiCard=window.generateAiCard; }catch(e){}
+})();
+</script>
 <style id="omani-official-theme">
 /* ===== الهوية الرسمية: ألوان هادئة بطابع حكومي عُماني (عنابي، أخضر، ذهبي رملي) ===== */
 :root{--om-maroon:#7b1e2b;--om-maroon-d:#5e1822;--om-green:#2f5d50;--om-gold:#b08d57;--om-sand:#f4f2ee;--om-ink:#1f1d1b;--om-muted:#6b665f;--om-line:#e5e0d8}
