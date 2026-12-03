@@ -10307,8 +10307,11 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
   window.knCertSendImg=async function(){
     const o0=opts(); if(!o0.name){ showToast('اكتبي اسم الطالبة',true); return; }
     if(!selectedStudent || selectedStudent.name!==o0.name){ showToast('اختاري الطالبة نفسها من قائمة الصف أولاً لإرسال الشهادة إلى ولي أمرها',true); return; }
-    const uni = !!(window.KN_UNI && window.KN_UNI.on);
+    // الشهادة المصوّرة تُرسل مباشرة من واتساب المعلمة (لا تمر بالصادر الموحّد) لتُرفق الصورة في المحادثة
+    const uni = false;
     const mobile = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
+    const U = window.KN_UNI; const uniWas = !!(U && U.on);
+    const direct = fn => { if(U) U.on=false; try{ fn(); } finally { if(U) U.on=uniWas; } };
     const ready = (async()=>{ if(!C.serial || C.issuedKey!==key()) await knCertIssue(); return blob($('cert-canvas')); })();
     let copied=null;
     if(!uni && !mobile) copied = knCopyImage(ready);
@@ -10321,7 +10324,7 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
         catch(e){ if(e && e.name==='AbortError') return; showToast('اضغطي الزر مرة أخرى لفتح قائمة المشاركة',true); return; }
         // تسجيل الرسالة في الأرشيف كرسالة ثناء (دون فتح واتساب مرة ثانية)
         const ta=$('whatsapp-text'); ta.value=text; try{ activeTemplateType='praise'; }catch(e){}
-        const wo=window.open; window.open=function(){ return null; }; try{ sendWhatsApp('mobile'); } finally { window.open=wo; }
+        const wo=window.open; window.open=function(){ return null; }; try{ direct(()=>sendWhatsApp('mobile')); } finally { window.open=wo; }
         closeDialog('cert-dialog'); return;
       }
     }
@@ -10331,7 +10334,7 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
     try{ activeTemplateType='praise'; }catch(e){}
     if(typeof syncTeacherSignatureInTextarea==='function') syncTeacherSignatureInTextarea();
     closeDialog('cert-dialog');
-    sendWhatsApp(mobile?'mobile':'web');
+    direct(()=>sendWhatsApp(mobile?'mobile':'web'));
     if(uni){ setTimeout(()=>showToast(saved ? 'أُرسلت التهنئة للصادر الموحّد، وستُرفق صورة الشهادة عند إرسالها من رقم المدرسة' : 'أُرسلت التهنئة للصادر الموحّد دون الصورة (تحتاج سكربت الإصدار 20)'),1200); return; }
     const ok = copied ? await copied : false;
     if(ok) showToast('📋 نُسخت صورة الشهادة — في محادثة ولي الأمر اضغطي Ctrl+V ثم «إرسال»');
