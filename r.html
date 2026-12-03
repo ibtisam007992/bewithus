@@ -23,7 +23,7 @@ a{color:#7b1e2b;font-weight:700}
   var isCert = /^c=/.test(q);                             // r?c=SERIAL -> certificate verification page
   var token = q.replace(/^[rpc]=/, '').toLowerCase().replace(/[^a-z0-9]/g, '');
   if (token) {
-    location.replace(SCRIPT + (isCert ? '?c=' : (isParentPage ? '?p=' : '?r=')) + token);
+    location.replace(SCRIPT + (isCert ? '?cert=' : (isParentPage ? '?p=' : '?r=')) + token);
   } else {
     document.getElementById('msg').textContent = 'الرابط غير مكتمل. يمكنكم الرد مباشرة عبر واتساب.';
   }
