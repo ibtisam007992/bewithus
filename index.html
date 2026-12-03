@@ -10346,7 +10346,9 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
     const cv=document.createElement('canvas'); cv.width=2339; cv.height=1654;
     const pdf=J?new J({orientation:'landscape',unit:'mm',format:'a4'}):null; const imgs=[];
     for(let i=0;i<C.many.length;i++){ const s=C.many[i]; s.serial=serials[i]||''; await drawCert(cv,Object.assign(opts(),{name:s.name,cls:s.cls,serial:s.serial,reason:(s.grade&&!$('cert-reason').value.trim())?('حصولها على '+s.grade):$('cert-reason').value.trim()}));
-      const u=cv.toDataURL('image/jpeg',0.9); if(pdf){ if(i) pdf.addPage(); pdf.addImage(u,'JPEG',0,0,297,210); } else imgs.push(u); status(`(${i+1}/${C.many.length})`); }
+      const u=cv.toDataURL('image/jpeg',0.9);
+      if(s.serial && typeof scriptV!=='undefined' && scriptV>=20){ try{ await api('certImgSave',{serial:s.serial,data:await knCertJpeg(cv)}); }catch(e){} }
+      if(pdf){ if(i) pdf.addPage(); pdf.addImage(u,'JPEG',0,0,297,210); } else imgs.push(u); status(`(${i+1}/${C.many.length})`); }
     if(pdf) pdf.save('شهادات_'+(clsLabel()||'الصف').replace(/\W+/g,'_')+'.pdf');
     else { const w=window.open('','_blank'); if(w){ w.document.write('<html><head><style>@page{size:A4 landscape;margin:0}body{margin:0}img{width:100vw;height:100vh;object-fit:contain;page-break-after:always}</style></head><body>'+imgs.map(u=>`<img src="${u}">`).join('')+'<script>setTimeout(()=>print(),600)<\/script></body></html>'); w.document.close(); } }
     status('صدرت '+C.many.length+' شهادة ✓ يمكنكِ الآن «إرسال التهاني لأولياء الأمور».');
