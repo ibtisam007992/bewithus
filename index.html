@@ -9917,7 +9917,7 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
   async function renderBody(load){
     const body=document.getElementById('uni-body'); if(!body) return;
     const tabs = U.canDispatch
-      ? `<div class="uni-tabs"><button class="xw-btn ${U.tab==='pending'?'primary':''}" onclick="knUniTab('pending')">بانتظار الإرسال</button><button class="xw-btn ${U.tab==='sent'?'primary':''}" onclick="knUniTab('sent')">أُرسلت</button><button class="xw-btn ${U.tab==='mine'?'primary':''}" onclick="knUniTab('mine')">رسائلي</button></div>` : '';
+      ? `<div class="uni-tabs"><button class="xw-btn ${U.tab==='pending'?'primary':''}" onclick="knUniTab('pending')">بانتظار الإرسال</button><button class="xw-btn ${U.tab==='sent'?'primary':''}" onclick="knUniTab('sent')">💬 أُرسلت وردود واتساب</button><button class="xw-btn ${U.tab==='mine'?'primary':''}" onclick="knUniTab('mine')">رسائلي</button></div>` : '';
     if(load){ body.innerHTML = tabs+'<div class="xw-empty">جاري التحميل…</div>';
       try{
         if(U.tab==='mine'){ await syncMine(); U.list=U.mine.slice().reverse(); }
@@ -9928,21 +9928,29 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
     let note='';
     if(U.tab==='pending') note=`<div class="uni-note">افتحي هذه الصفحة على جهاز مرتبط بواتساب المدرسة (${esc(U.number)}) عبر WhatsApp Web أو تطبيق واتساب للأعمال. اضغطي «▶ افتح التالية»، أرسلي الرسالة في واتساب، ثم «✅ أُرسلت — التالية». تُسجَّل الرسالة في الأرشيف باسم المعلمة صاحبتها.</div>`+
       (U.list.length?`<div class="uni-tabs"><button class="xw-btn primary" onclick="knUniNext()">▶ افتح التالية (${U.list.length})</button></div>`:'');
-    if(U.tab==='sent') note='<div class="uni-note">إذا ردّ ولي الأمر على رقم المدرسة في واتساب، اضغطي «📝 تسجيل الرد» والصقي الرد؛ فيظهر للمعلمة في المنصة ويُحتسب في لوحة الإحصائيات.</div>';
+    if(U.tab==='sent'){ const nRep=U.list.filter(x=>x.reply).length;
+      note='<div class="uni-note">عندما يردّ ولي الأمر على رقم المدرسة في واتساب: انسخي رقمه أو اكتبي اسم الطالبة في البحث، ثم اضغطي «✅ ولي الأمر ردّ» للاحتساب السريع، أو «📝 نص الرد» لنقل الرد للمعلمة. يظهر الرد للمعلمة في المنصة ويُحتسب في نسبة الرد.</div>'+
+        `<div class="uni-tabs" style="align-items:center"><input id="uni-q" type="search" value="${esc(U.q||'')}" oninput="knUniFilter(this.value)" placeholder="🔎 رقم ولي الأمر أو اسم الطالبة" style="flex:1;min-width:200px;padding:9px 12px;border:1px solid #d9d1c4;border-radius:10px;font:inherit"><span class="m">ردود مسجّلة: <b>${nRep}</b> من ${U.list.length}</span></div>`; }
     if(U.tab==='mine') note='<div class="uni-note">رسائلكِ تُرسل لأولياء الأمور من رقم المدرسة الموحّد، وتظهر في أرشيفكِ بعد إرسالها. ردود أولياء الأمور تصلكِ في المنصة. إذا تعذّر الإرسال لأن رقم ولي الأمر غير متوفر في واتساب، يصلكِ تنبيه هنا وفي «📨 الرسائل»، فصحّحي الرقم وأعيدي الإرسال.</div>';
     const st = s => s==='sent'?'<span class="st">أُرسلت</span>':s==='cancelled'?'<span class="st c">أُلغيت</span>':s==='failed'?'<span class="st c">لم تُرسل</span>':s==='resent'?'<span class="st">أُعيد إرسالها برقم مصحّح</span>':'<span class="st p">بانتظار الإرسال</span>';
-    const rows = U.list.map(x=>{
+    const qd=String(U.q||'').replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-0x0660)).replace(/\D/g,'').slice(-8);
+    const qn=String(U.q||'').replace(/[\d\s+()-]/g,'').trim();
+    const shown = (U.tab==='sent' && (qd.length>=4 || qn)) ? U.list.filter(x=> qd.length>=4 ? String(x.phone).replace(/\D/g,'').slice(-8).indexOf(qd)!==-1 : String(x.student||'').indexOf(qn)!==-1) : U.list;
+    const rows = shown.map(x=>{
       const cur = U.cur===x.id;
       let btns='';
       if(U.tab==='pending') btns = `<button class="xw-btn" onclick="knUniOpenChat('${x.id}')">📲 فتح في واتساب</button>${certSerialOf(x.text)?`<button class="xw-btn" onclick="knUniCertImg('${x.id}')">📷 نسخ صورة الشهادة</button>`:''}<button class="xw-btn ${cur?'primary':''}" onclick="knUniSent('${x.id}',${cur?'true':'false'})">${cur?'✅ أُرسلت — التالية':'✅ أُرسلت'}</button><button class="xw-btn warn" onclick="knUniFail('${x.id}')">🚫 الرقم غير متوفر في واتساب</button><button class="xw-btn warn" onclick="knUniCancel('${x.id}')">✖ إلغاء</button>`;
-      if(U.tab==='sent') btns = `<button class="xw-btn" onclick="knUniReply('${x.id}')">📝 تسجيل الرد</button>`;
+      if(U.tab==='sent') btns = (x.reply?`<div class="m" style="color:#1f5e4b;width:100%">✓ ردّ ولي الأمر${x.replyAt?' ('+esc(x.replyAt)+')':''}: ${esc(String(x.reply).slice(0,160))}</div>`:'')+
+        (x.reply?`<button class="xw-btn" onclick="knUniReply('${x.id}')">✏️ تعديل الرد</button>`:`<button class="xw-btn primary" onclick="knUniReply('${x.id}','quick')">✅ ولي الأمر ردّ</button><button class="xw-btn" onclick="knUniReply('${x.id}')">📝 نص الرد</button>`)+
+        `<div class="uni-rbox" id="uni-rbox-${x.id}" style="display:none;width:100%"><textarea rows="3" style="width:100%;margin-top:6px;padding:8px;border:1px solid #d9d1c4;border-radius:10px;font:inherit" placeholder="الصقي هنا رد ولي الأمر من واتساب">${esc(x.reply||'')}</textarea><button class="xw-btn primary" onclick="knUniReplySave('${x.id}')">💾 حفظ الرد</button></div>`;
       if(U.tab==='mine' && x.status==='pending') btns = `<button class="xw-btn warn" onclick="knUniCancel('${x.id}')">✖ إلغاء</button>`;
       if(U.tab==='mine' && x.status==='failed') btns = `<div class="m" style="color:#9b1c1c;width:100%">السبب: ${esc(x.reason||'رقم ولي الأمر غير متوفر في واتساب')} — الرقم: ${esc(x.phone)}</div><button class="xw-btn primary" onclick="knUniFix('${x.id}')">✏️ تصحيح الرقم وإعادة الإرسال</button>`;
       return `<div class="uni-row ${cur?'cur':''}"><div class="h"><span>${esc(x.student)}${x.cls?` <span class="m">— ${esc(x.cls)}</span>`:''}</span>${U.tab==='mine'?st(x.status):`<span class="m">${esc(lbl(x.type))}</span>`}</div>
         <div class="m">${esc(U.tab==='mine'?lbl(x.type):x.by)} · ${esc(U.tab==='sent'||x.status==='sent'?('أُرسلت '+x.sentAt+(x.sentBy?' بواسطة '+x.sentBy:'')):x.at)}</div>
         <div class="t">${esc(x.text)}</div><div class="b">${btns}</div></div>`;
     }).join('');
-    body.innerHTML = tabs + note + (rows || `<div class="xw-empty">${U.tab==='pending'?'لا توجد رسائل بانتظار الإرسال 🎉':'لا توجد رسائل'}</div>`);
+    body.innerHTML = tabs + note + (rows || `<div class="xw-empty">${U.tab==='pending'?'لا توجد رسائل بانتظار الإرسال 🎉':(U.q?'لا توجد رسالة مرسلة لهذا الرقم أو الاسم':'لا توجد رسائل')}</div>`);
+    if(U.tab==='sent' && U.qFocus){ const q=document.getElementById('uni-q'); if(q){ q.focus(); const n=q.value.length; try{ q.setSelectionRange(n,n); }catch(e){} } }
   }
   const find = id => U.list.find(x=>x.id===id);
   function certSerialOf(text){ const m=String(text||'').match(/\/r\?c=([a-z0-9]+)/i); return m?m[1].toLowerCase():''; }
@@ -10018,15 +10026,21 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
     showToast('صُحّح الرقم وأُعيدت الرسالة إلى الصادر الموحّد ✓');
     await syncMine(); U.list=U.mine.slice().reverse(); fab(); renderBody(false);
   };
-  window.knUniReply = async function(id){
+  window.knUniFilter = function(v){ U.q=v; U.qFocus=true; renderBody(false); U.qFocus=false; };
+  window.knUniReplySave = function(id){ const b=document.getElementById('uni-rbox-'+id); const t=b&&b.querySelector('textarea'); if(t) knUniReply(id,'save',t.value); };
+  window.knUniReply = async function(id, mode, given){
     const x=find(id); if(!x) return;
-    const text=(prompt(`الصقي رد ولي أمر الطالبة ${x.student}:`)||'').trim(); if(!text) return;
+    if(!mode){ const b=document.getElementById('uni-rbox-'+id); if(b){ b.style.display='block'; const t=b.querySelector('textarea'); if(t) t.focus(); } return; }
+    const text = mode==='quick' ? '✅ ردّ ولي الأمر على رقم المدرسة في واتساب' : String(given||'').trim();
+    if(!text){ showToast('الصقي نص الرد أولاً',true); return; }
     const m=x.meta||{};
     const entryLike=Object.assign({}, m, { sentAt:(parseKey(x.sentAt)||new Date()).toISOString() });
     try{
       const r=await api(undefined,{ key:`${x.phone}|${x.sentAt}`, sentAtText:x.sentAt, studentName:x.student, phone:x.phone, subject:x.subject,
-        sender:(typeof getEntrySenderLabel==='function'?getEntrySenderLabel(entryLike):x.by), messagePreview:String(x.text).slice(0,300), reply:text, replyAtText:keyDate(new Date()) });
-      showToast(r&&r.ok?'سُجّل الرد ✓ ويظهر للمعلمة في المنصة':'تعذر تسجيل الرد', !(r&&r.ok));
+        sender:(typeof getEntrySenderLabel==='function'?getEntrySenderLabel(entryLike):x.by), messagePreview:String(x.text).slice(0,300), reply:text, replyAtText:keyDate(new Date()), source:'uni' });
+      const ok = r===true || (r&&r.ok) || (typeof r==='string' && /ok|saved|updated/i.test(r));
+      showToast(ok?'سُجّل الرد ✓ ويظهر للمعلمة في المنصة':'تعذر تسجيل الرد', !ok);
+      if(ok){ x.reply=text; x.replyAt=keyDate(new Date()); renderBody(false); }
     }catch(e){ showToast('تعذر الاتصال بالخادم',true); }
   };
 
