@@ -8,25 +8,167 @@
 <meta property="og:description" content="مدرسة خولة بنت حكيم (9-12) — منصة كُنْ مَعَنا">
 <meta property="og:image" content="https://ibtisam007992.github.io/bewithus/icon-512.png">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#7b1e2b">
 <style>
-body{margin:0;font-family:Tahoma,sans-serif;background:#f4f2ee;color:#5e1822;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center}
-a{color:#7b1e2b;font-weight:700}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Tahoma,"Geeza Pro","Noto Naskh Arabic",sans-serif;background:#f4f1ec;color:#2a1c1e;direction:rtl;-webkit-text-size-adjust:100%}
+.wrap{max-width:520px;margin:0 auto;padding:18px 14px 40px}
+.card{background:#fff;border-radius:18px;padding:22px 18px;box-shadow:0 10px 28px -12px rgba(80,30,30,.28);border-top:6px solid #7b1e2b}
+.school{margin:0 0 4px;color:#9a7444;font-weight:700;font-size:14px}
+h1{margin:0 0 10px;font-size:22px;color:#5e1822}
+.meta{margin:4px 0;font-size:16px}.muted{color:#7a6f68;font-size:14px}
+.label{display:block;margin:18px 0 8px;font-weight:700;font-size:15px}
+.quick{display:flex;flex-direction:column;gap:8px}
+.q{font:inherit;font-size:16px;text-align:right;background:#faf6f0;border:1.5px solid #e0d2bd;color:#2a1c1e;border-radius:14px;padding:13px 14px;cursor:pointer;-webkit-appearance:none}
+.q.on{background:#1f5e4b;color:#fff;border-color:#1f5e4b}
+textarea{width:100%;font:inherit;font-size:16px;border:1.5px solid #d8cfc4;border-radius:14px;padding:12px;resize:vertical}
+.send{margin-top:16px;width:100%;font:inherit;font-size:17px;font-weight:700;background:#7b1e2b;color:#fff;border:0;border-radius:14px;padding:15px;cursor:pointer;-webkit-appearance:none}
+.send[disabled]{opacity:.6}
+.err{color:#b4232f;font-size:14px;min-height:18px;margin:10px 0 0}
+.done{text-align:center;border-top-color:#b08d57}.done p{font-size:17px}
+.stars{display:flex;justify-content:center;gap:6px;direction:ltr}
+.star{font-size:40px;line-height:1;background:none;border:0;color:#d8cfc4;cursor:pointer;padding:4px}
+.star.on{color:#c9a227}
+.rated{color:#1f5e4b;font-weight:700}
+.btn2{display:block;margin-top:12px;text-align:center;color:#1f5e4b;font-weight:700;text-decoration:none;border:1.5px solid #bcd3c9;border-radius:12px;padding:12px 14px;background:#f3f8f6}
+.wa{color:#fff;background:#1f8a4c;border-color:#1f8a4c}
+.skel{height:14px;border-radius:7px;background:linear-gradient(90deg,#eee6dc,#f7f2ec,#eee6dc);background-size:200% 100%;animation:sh 1.2s infinite;margin:10px 0}
+@keyframes sh{to{background-position:-200% 0}}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<p id="msg">جاري فتح صفحة الرد…</p>
+<div class="wrap">
+  <div class="card" id="loading">
+    <p class="school">مدرسة خولة بنت حكيم (9-12)</p>
+    <h1>الرد على رسالة المدرسة</h1>
+    <div class="skel" style="width:70%"></div><div class="skel" style="width:45%"></div>
+    <p class="muted" id="msg">جاري فتح صفحة الرد…</p>
+  </div>
+
+  <div class="card" id="form" hidden>
+    <p class="school" id="school">مدرسة خولة بنت حكيم (9-12)</p>
+    <h1>الرد على رسالة المدرسة</h1>
+    <p class="meta">بخصوص الطالبة: <b id="student"></b><span id="subject"></span></p>
+    <p class="meta muted" id="from"></p>
+    <p class="label" id="qlabel">اختاروا رداً جاهزاً بنقرة واحدة:</p>
+    <div class="quick" id="quick"></div>
+    <label for="t" class="label" id="tlabel">أو اكتبوا ردكم:</label>
+    <textarea id="t" rows="4" maxlength="1000" placeholder="اكتبوا ردكم هنا"></textarea>
+    <button type="button" id="send" class="send">إرسال الرد</button>
+    <p id="err" class="err"></p>
+  </div>
+
+  <div class="card done" id="done" hidden>
+    <h1>شكراً لكم</h1>
+    <p>وصل ردّكم إلى المدرسة، ونقدّر تعاونكم.</p>
+    <div id="rate">
+      <p class="label">ما مدى رضاكم عن تواصل المدرسة معكم؟</p>
+      <div class="stars" id="stars"></div>
+      <p class="muted">اختياري — اضغطوا على عدد النجوم</p>
+    </div>
+    <p id="rated" class="rated" hidden>شكراً لتقييمكم ✓</p>
+    <a class="btn2" id="history" href="#" hidden>سجل رسائل المدرسة لابنتكم</a>
+  </div>
+
+  <div class="card" id="fail" hidden>
+    <p class="school">مدرسة خولة بنت حكيم (9-12)</p>
+    <h1 id="failTitle">تعذّر فتح صفحة الرد</h1>
+    <p class="muted" id="failText">تأكدوا من اتصال الإنترنت ثم حاولوا مرة أخرى، أو ردّوا مباشرة على رسالة المدرسة في واتساب.</p>
+    <a class="btn2" href="#" onclick="location.reload();return false">🔄 المحاولة مرة أخرى</a>
+    <a class="btn2" id="altPage" href="#">فتح صفحة الرد البديلة</a>
+    <a class="btn2 wa" id="waBtn" href="#" hidden>💬 الرد عبر واتساب المدرسة</a>
+  </div>
+</div>
 <script>
-  // Short reply link: /bewithus/r?TOKEN -> the replies Apps Script page.
+(function(){
   var SCRIPT = 'https://script.google.com/macros/s/AKfycbznLNA-DDcueKreqoE4qWC5N_gUjYaea_RyOz8Jie_6Vbr9Wez2Vrr5BPLmLEOaSN2cXw/exec';
+  var SCHOOL_WA = '96823212367';
   var q = (location.search || '').replace(/^\?/, '');
   var isParentPage = /^p=/.test(q);                       // r?p=TOKEN -> parent's school-communication page
   var isCert = /^c=/.test(q);                             // r?c=SERIAL -> certificate verification page
   var token = q.replace(/^[rpc]=/, '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (token) {
-    location.replace(SCRIPT + (isCert ? '?cert=' : (isParentPage ? '?p=' : '?r=')) + token);
-  } else {
-    document.getElementById('msg').textContent = 'الرابط غير مكتمل. يمكنكم الرد مباشرة عبر واتساب.';
+  var $ = function(id){ return document.getElementById(id); };
+  function show(id){ ['loading','form','done','fail'].forEach(function(x){ $(x).hidden = (x !== id); }); window.scrollTo(0,0); }
+  var oldPage = SCRIPT + '?r=' + token;
+
+  if (!token) { $('msg').textContent = 'الرابط غير مكتمل. يمكنكم الرد مباشرة عبر واتساب.'; return; }
+  if (isCert || isParentPage) { location.replace(SCRIPT + (isCert ? '?cert=' : '?p=') + token); return; }
+
+  // صفحة الرد: تُعرض هنا مباشرة وتتواصل مع المنصة في الخلفية (أسرع، ولا تتأثر بحسابات Google في الجوال)
+  function call(body, ms){
+    return new Promise(function(res, rej){
+      var done = false, timer = setTimeout(function(){ if(!done){ done = true; rej(new Error('timeout')); } }, ms || 20000);
+      fetch(SCRIPT, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+        .then(function(r){ return r.text(); })
+        .then(function(t){ if(done) return; done = true; clearTimeout(timer); var d; try{ d = JSON.parse(t); }catch(e){ d = { ok:false, error:'bad' }; } res(d); })
+        .catch(function(e){ if(done) return; done = true; clearTimeout(timer); rej(e); });
+    });
   }
+  function fail(title, text, info){
+    if (title) $('failTitle').textContent = title;
+    if (text) $('failText').textContent = text;
+    $('altPage').href = oldPage;
+    var wa = (info && info.wa) || SCHOOL_WA;
+    if (wa) {
+      var t = 'بخصوص رسالة المدرسة' + (info && info.student ? ' عن الطالبة ' + info.student : '') + ':\n';
+      $('waBtn').href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent(t);
+      $('waBtn').hidden = false;
+    }
+    show('fail');
+  }
+
+  var info = null, chosen = '';
+  call({ action:'replyInfo', token: token }, 15000).then(function(d){
+    if (d && d.ok) { info = d; render(d); return; }
+    if (d && d.error === 'invalid') { fail('الرابط غير صالح', 'تعذّر العثور على الرسالة. يمكنكم الرد مباشرة على رسالة المدرسة في واتساب.'); return; }
+    location.replace(oldPage);            // سكربت أقدم من v22: الصفحة القديمة
+  }).catch(function(){ fail(); });
+
+  function render(d){
+    if (d.school) $('school').textContent = d.school;
+    $('student').textContent = d.student || '';
+    $('subject').textContent = d.subject ? ' — ' + d.subject : '';
+    $('from').textContent = 'من: ' + (d.sender || 'المدرسة') + (d.sentAt ? ' · ' + d.sentAt : '');
+    if (d.attendance) { $('qlabel').textContent = 'اختاروا الرد أو اكتبوا العذر:'; $('tlabel').textContent = 'أو اكتبوا العذر هنا (كتابياً):'; $('t').placeholder = 'مثال: تغيبت ابنتي بسبب موعد طبي'; }
+    var box = $('quick');
+    (d.quick || []).forEach(function(txt){
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'q'; b.textContent = txt;
+      b.addEventListener('click', function(){
+        var was = b.classList.contains('on');
+        Array.prototype.forEach.call(box.children, function(x){ x.classList.remove('on'); });
+        chosen = ''; if (!was) { b.classList.add('on'); chosen = txt; }
+      });
+      box.appendChild(b);
+    });
+    if (d.history) { $('history').href = d.history; $('history').hidden = false; }
+    show('form');
+  }
+
+  $('send').addEventListener('click', function(){
+    var text = ((chosen ? chosen + ' ' : '') + $('t').value).trim();
+    var err = $('err'), btn = this;
+    if (!text) { err.textContent = 'اختاروا رداً جاهزاً أو اكتبوا ردكم.'; return; }
+    btn.disabled = true; btn.textContent = 'جاري الإرسال…'; err.textContent = '';
+    call({ action:'replySubmit', token: token, text: text }, 25000).then(function(d){
+      if (d && d.ok) { show('done'); return; }
+      btn.disabled = false; btn.textContent = 'إرسال الرد'; err.textContent = (d && d.error && d.error !== 'bad') ? d.error : 'تعذّر الإرسال، حاولوا مرة أخرى.';
+    }).catch(function(){ btn.disabled = false; btn.textContent = 'إرسال الرد'; err.textContent = 'تعذّر الإرسال. تأكدوا من الإنترنت وحاولوا مرة أخرى.'; });
+  });
+
+  var stars = $('stars');
+  [1,2,3,4,5].forEach(function(n){
+    var s = document.createElement('button'); s.type = 'button'; s.className = 'star'; s.textContent = '★'; s.setAttribute('aria-label', n + ' من 5');
+    s.addEventListener('click', function(){
+      Array.prototype.forEach.call(stars.children, function(x, i){ x.classList.toggle('on', i < n); x.disabled = true; });
+      call({ action:'replyRate', token: token, n: n }).then(function(d){
+        if (d && d.ok) { $('rate').hidden = true; $('rated').hidden = false; }
+        else Array.prototype.forEach.call(stars.children, function(x){ x.disabled = false; });
+      }).catch(function(){ Array.prototype.forEach.call(stars.children, function(x){ x.disabled = false; }); });
+    });
+    stars.appendChild(s);
+  });
+})();
 </script>
 </body>
 </html>

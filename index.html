@@ -9971,8 +9971,16 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
     U.cur=id;
     if(certSerialOf(x.text) && typeof scriptV!=='undefined' && scriptV>=20) knUniCertImg(id, true);
     const enc=encodeURIComponent(x.text);
-    const u = isMobile() ? `https://api.whatsapp.com/send?phone=${x.phone}&text=${enc}` : `https://web.whatsapp.com/send?phone=${x.phone}&text=${enc}`;
-    window.open(u,'kn_unified_chat');
+    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+    if(ios){
+      // آيفون: رابط wa.me العام يفتح تطبيق واتساب مباشرة (حتى من المنصة المثبتة على الشاشة الرئيسية)، ونسخ النص احتياطاً
+      try{ navigator.clipboard && navigator.clipboard.writeText(x.text); }catch(e){}
+      const a=document.createElement('a'); a.href=`https://wa.me/${x.phone}?text=${enc}`; a.target='_blank'; a.rel='noopener';
+      document.body.appendChild(a); a.click(); a.remove();
+    } else {
+      const u = isMobile() ? `https://api.whatsapp.com/send?phone=${x.phone}&text=${enc}` : `https://web.whatsapp.com/send?phone=${x.phone}&text=${enc}`;
+      window.open(u,'kn_unified_chat');
+    }
     renderBody(false);
   };
   window.knUniNext = function(){ const x=U.list[0]; if(x) knUniOpenChat(x.id); };
