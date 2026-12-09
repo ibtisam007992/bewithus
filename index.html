@@ -10158,7 +10158,8 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
           </div>
           <div class="acts" id="cert-acts-many" style="display:none">
             <button class="xw-btn primary" onclick="knCertBulk()">✅ إصدار الشهادات (PDF واحد)</button>
-            <button class="xw-btn" onclick="knCertBulkSend()">💬 إرسال التهاني لأولياء الأمور</button>
+            <button class="xw-btn primary" onclick="knCertBulkSendImg()">📷 إرسال الشهادات مصوّرة لأولياء الأمور</button>
+            <button class="xw-btn" onclick="knCertBulkSend()">💬 تهاني نصية مع روابط الشهادات</button>
           </div>
           <div class="note" id="cert-status">اختاري نوع الشهادة واكتبي السبب، ثم «إصدار الشهادة» ليُعطى لها رقم تسلسلي ورمز تحقق.</div>
         </div>
@@ -10375,6 +10376,58 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
     else { const w=window.open('','_blank'); if(w){ w.document.write('<html><head><style>@page{size:A4 landscape;margin:0}body{margin:0}img{width:100vw;height:100vh;object-fit:contain;page-break-after:always}</style></head><body>'+imgs.map(u=>`<img src="${u}">`).join('')+'<script>setTimeout(()=>print(),600)<\/script></body></html>'); w.document.close(); } }
     status('صدرت '+C.many.length+' شهادة ✓ يمكنكِ الآن «إرسال التهاني لأولياء الأمور».');
   };
+  // إرسال جماعي للشهادات مصوّرة: تُصدر شهادة لكل طالبة وتُحفظ صورتها، ثم:
+  // • مع الرقم الموحّد: تذهب التهاني للصادر، وعند «فتح في واتساب» تُنسخ صورة كل طالبة تلقائياً للصقها.
+  // • بدونه: تُفتح محادثات أولياء الأمور واحدة تلو الأخرى، وتُنسخ صورة شهادة كل طالبة عند فتح محادثتها.
+  window.knCertBulkSendImg=async function(){
+    const list=C.many.filter(s=>s.id && s.phone);
+    if(!list.length){ showToast('اختاري الطالبات من قائمة الصف (تبويب «جماعي») لإرسال الشهادات لأولياء أمورهن',true); return; }
+    const skipped=C.many.length-list.length;
+    const uni=!!(window.KN_UNI && window.KN_UNI.on);
+    const reasonOf=s=>(s.grade&&!$('cert-reason').value.trim())?('حصولها على '+s.grade):$('cert-reason').value.trim();
+    const need=list.filter(s=>!s.serial);
+    if(need.length && typeof scriptV!=='undefined' && scriptV>=19){
+      status('جاري إصدار '+need.length+' شهادة…');
+      try{ const r=await api('certAdd',{items:need.map(s=>({student:s.name,phone:s.phone||'',cls:s.cls,subject:$('cert-subject').value.trim(),type:C.type,typeLabel:TYPES[C.type].title,reason:reasonOf(s)}))});
+        if(r&&r.ok&&r.serials) need.forEach((s,i)=>{ s.serial=r.serials[i]||''; }); }catch(e){}
+    }
+    const cv=document.createElement('canvas'); cv.width=2339; cv.height=1654;
+    const imgs={}; let saved=0;
+    for(let i=0;i<list.length;i++){ const s=list[i];
+      status(`جاري تجهيز صور الشهادات (${i+1}/${list.length})…`);
+      await drawCert(cv,Object.assign(opts(),{name:s.name,cls:s.cls,serial:s.serial||'',reason:reasonOf(s)}));
+      if(uni){ if(s.serial && typeof scriptV!=='undefined' && scriptV>=20){ try{ const r=await api('certImgSave',{serial:s.serial,data:await knCertJpeg(cv)}); if(r&&r.ok) saved++; }catch(e){} } }
+      else imgs[s.id]=await blob(cv);
+    }
+    try{ bulkSelectedIds=new Set(list.map(s=>s.id)); bulkCustomMessages={}; list.forEach(s=>{ bulkCustomMessages[s.id]=congrats(Object.assign(opts(),{name:s.name,serial:s.serial||'',reason:reasonOf(s)})); }); activeTemplateType='praise'; }catch(e){}
+    window.KN_CERT_BULK_IMGS = uni ? null : imgs;
+    closeDialog('cert-dialog');
+    const mobile=/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
+    if(typeof sendBulkWhatsApp==='function') sendBulkWhatsApp(mobile?'mobile':'web');
+    const extra = skipped ? ` (تُركت ${skipped} طالبة ليست من قائمة الصف)` : '';
+    setTimeout(()=>{
+      if(uni) showToast(saved ? `أُرسلت ${list.length} تهنئة للصادر الموحّد مع صور ${saved} شهادة؛ تُنسخ صورة كل شهادة عند فتح محادثتها من رقم المدرسة${extra}` : `أُرسلت التهاني للصادر الموحّد دون الصور (تحتاج سكربت الإصدار 20)${extra}`);
+      else showToast(`📋 عند فتح كل محادثة تُنسخ صورة شهادة الطالبة: اضغطي Ctrl+V ثم «إرسال»، ثم «التالية»${extra}`);
+    },1200);
+  };
+  // نسخ صورة شهادة الطالبة الحالية عند فتح محادثتها في الإرسال الجماعي (بدون الرقم الموحّد)
+  if(typeof openNextBulkMessage==='function' && !window.__knCertBulkWrapped){
+    window.__knCertBulkWrapped=true;
+    const _onb=openNextBulkMessage;
+    openNextBulkMessage=function(){
+      try{
+        const M=window.KN_CERT_BULK_IMGS;
+        if(M && typeof bulkQueueActive!=='undefined' && bulkQueueActive && bulkQueue && bulkQueue[bulkQueueIndex]){
+          const st=bulkQueue[bulkQueueIndex]; const b=M[st.id];
+          if(b){ knCopyImage(Promise.resolve(b)).then(ok=>{ if(!ok){ const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='شهادة_'+String(st.name||'').replace(/\s+/g,'_')+'.png'; a.click(); } }); }
+        }
+      }catch(e){}
+      const r=_onb.apply(this,arguments);
+      try{ if(typeof bulkQueueActive!=='undefined' && !bulkQueueActive) window.KN_CERT_BULK_IMGS=null; }catch(e){}
+      return r;
+    };
+    window.openNextBulkMessage=openNextBulkMessage;
+  }
   window.knCertBulkSend=function(){
     const list=C.many.filter(s=>s.id); if(!list.length){ showToast('لا توجد طالبات من قائمة الصف لإرسال التهاني',true); return; }
     try{ bulkSelectedIds=new Set(list.map(s=>s.id)); bulkCustomMessages={}; list.forEach(s=>{ bulkCustomMessages[s.id]=congrats(Object.assign(opts(),{name:s.name,serial:s.serial||'',reason:(s.grade&&!$('cert-reason').value.trim())?('حصولها على '+s.grade):$('cert-reason').value.trim()})); }); activeTemplateType='praise'; }catch(e){}
