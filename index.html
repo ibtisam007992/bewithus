@@ -10130,6 +10130,14 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
             <label for="cert-cls">الصف / الشعبة</label><input type="text" id="cert-cls" oninput="knCertDraw()">
           </div>
           <div id="cert-many-fields" style="display:none">
+            <label for="cert-pick-cls">الشعبة (من قاعدة بيانات طالبات المدرسة)</label>
+            <select id="cert-pick-cls" onchange="knCertPickCls(this.value)" style="width:100%;padding:9px;border:1px solid #d9d1c4;border-radius:10px;font:inherit;background:#fff"><option value="">جاري تحميل الشعب…</option></select>
+            <div class="chk" style="gap:8px;flex-wrap:wrap;margin-top:8px">
+              <input type="search" id="cert-pick-q" placeholder="🔎 بحث باسم الطالبة" oninput="knCertPickRender()" style="flex:1;min-width:140px">
+              <button type="button" class="xw-btn" onclick="knCertPickAll(true)">تحديد الكل</button>
+              <button type="button" class="xw-btn" onclick="knCertPickAll(false)">إلغاء التحديد</button>
+            </div>
+            <div id="cert-pick-list" style="max-height:230px;overflow:auto;border:1px solid #e5e0d8;border-radius:10px;padding:4px 10px;margin-top:6px;background:#fff"></div>
             <div class="note" id="cert-many-info"></div>
             <label for="cert-xlsx">أو اختاري الأعلى درجات من ملف Excel</label>
             <input type="file" id="cert-xlsx" accept=".xlsx,.xls,.csv" onchange="knCertExcel(this)">
@@ -10245,9 +10253,55 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
   window.knCertTab=function(t){ C.tab=t; ['one','many','star'].forEach(x=>{ $('cert-tab-'+x).classList.toggle('primary',x===t); });
     $('cert-one-fields').style.display=t==='many'?'none':''; $('cert-many-fields').style.display=t==='many'?'':'none'; $('cert-star-fields').style.display=t==='star'?'':'none';
     $('cert-acts-one').style.display=t==='many'?'none':''; $('cert-acts-many').style.display=t==='many'?'':'none';
-    if(t==='many') manyFromSelection(); if(t==='star') loadStars(); };
+    if(t==='many'){ manyFromSelection(); knCertPickInit(); } if(t==='star') loadStars(); };
+  // اختيار الطالبات للشهادات الجماعية من قاعدة بيانات المدرسة (الشعب والطالبات)
+  const disp=c=>{ const m=String(c).match(/^\s*(\d{1,2})\s*[-\/]\s*(\d{1,2})\s*(.*)$/); return m?`الصف ${m[1]} / ${m[2]}${m[3]?' '+m[3].trim():''}`:String(c); };
+  const escH=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let pickLoaded=false;
+  window.knCertPickInit=async function(){
+    const sel=$('cert-pick-cls'); if(!sel) return;
+    knCertPickRender();
+    if(pickLoaded) return;
+    let items=[]; try{ const r=await api('classList',{}); items=(r&&r.ok&&r.items)||[]; }catch(e){}
+    if(!items.length){ sel.innerHTML='<option value="">لا تتوفر قاعدة بيانات الطالبات — استخدمي قائمة الصف الحالية</option>'; return; }
+    pickLoaded=true;
+    const cur=clsLabel();
+    items.sort((a,b)=>(+a.grade-+b.grade)||String(a.cls).localeCompare(String(b.cls),'ar',{numeric:true}));
+    sel.innerHTML='<option value="">— اختاري الشعبة —</option>'+items.map(x=>`<option value="${escH(x.cls)}" ${disp(x.cls)===cur?'selected':''}>${escH(disp(x.cls))}${x.count?' ('+x.count+' طالبة)':''}</option>`).join('');
+  };
+  window.knCertPickCls=async function(cls){
+    if(!cls) return;
+    $('cert-pick-list').innerHTML='<p class="note">جاري تحميل الطالبات…</p>';
+    try{ if(typeof clsPick==='function') await clsPick(cls); }catch(e){}
+    C.many=[]; knCertPickRender(); manyFromSelection();
+  };
+  window.knCertPickRender=function(){
+    const box=$('cert-pick-list'); if(!box) return;
+    const all=(typeof students!=='undefined'&&students)||[];
+    if(!all.length){ box.innerHTML='<p class="note">اختاري الشعبة لتظهر أسماء طالباتها.</p>'; return; }
+    const q=String(($('cert-pick-q')||{}).value||'').trim();
+    const on=new Set(C.many.map(s=>s.id));
+    const list=q?all.filter(s=>String(s.name).indexOf(q)!==-1):all;
+    box.innerHTML=list.map(s=>{ const ok=/^968[79]\d{7}$/.test(String(s.phone||''));
+      return `<label style="display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid #f0ebe4;cursor:pointer;font-size:15px"><input type="checkbox" data-id="${s.id}" ${on.has(s.id)?'checked':''} onchange="knCertPickToggle(this)"> <span style="flex:1">${escH(s.name)}</span>${ok?'':'<span style="color:#b4232f;font-size:12px">بلا رقم</span>'}</label>`; }).join('') || '<p class="note">لا توجد طالبة بهذا الاسم.</p>';
+  };
+  window.knCertPickToggle=function(cb){
+    const id=+cb.dataset.id; const s=((typeof students!=='undefined'&&students)||[]).find(x=>x.id===id); if(!s) return;
+    C.many=C.many.filter(x=>x.id!==id);
+    if(cb.checked) C.many.push({id:s.id,name:s.name,phone:s.phone,cls:clsLabel()});
+    manyFromSelection();
+  };
+  window.knCertPickAll=function(v){
+    const all=(typeof students!=='undefined'&&students)||[];
+    const q=String(($('cert-pick-q')||{}).value||'').trim();
+    const list=q?all.filter(s=>String(s.name).indexOf(q)!==-1):all;
+    const ids=new Set(list.map(s=>s.id));
+    C.many=C.many.filter(x=>!ids.has(x.id));
+    if(v) list.forEach(s=>C.many.push({id:s.id,name:s.name,phone:s.phone,cls:clsLabel()}));
+    knCertPickRender(); manyFromSelection();
+  };
   function manyFromSelection(){ const ids=(typeof bulkSelectedIds!=='undefined')?Array.from(bulkSelectedIds):[]; if(ids.length && !C.many.length) C.many=students.filter(s=>ids.includes(s.id)).map(s=>({id:s.id,name:s.name,phone:s.phone,cls:clsLabel()}));
-    $('cert-many-info').innerHTML = C.many.length ? `سيتم إصدار <b>${C.many.length}</b> شهادة: ${C.many.slice(0,8).map(s=>s.name.split(' ')[0]).join('، ')}${C.many.length>8?'…':''}` : 'حدّدي الطالبات بعلامة ✓ في قائمة الصف ثم افتحي هذه النافذة، أو اختاري ملف Excel بالدرجات.';
+    $('cert-many-info').innerHTML = C.many.length ? `سيتم إصدار <b>${C.many.length}</b> شهادة: ${C.many.slice(0,8).map(s=>s.name.split(' ')[0]).join('، ')}${C.many.length>8?'…':''}` : 'اختاري الشعبة ثم حدّدي الطالبات من القائمة أعلاه.';
     if(C.many[0]) drawCert($('cert-canvas'),Object.assign(opts(),{name:C.many[0].name,cls:C.many[0].cls,serial:''})); }
   window.knCertExcel=async function(inp){
     const f=inp.files&&inp.files[0]; if(!f) return; if(typeof XLSX==='undefined'){ showToast('مكتبة Excel لم تُحمّل بعد، حاولي بعد ثوانٍ',true); return; }
