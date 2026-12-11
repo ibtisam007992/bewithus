@@ -8819,7 +8819,8 @@ body:has([id$="-modal"]:not(.hidden)) #wa-confirm{display:none !important}
     return function(){
       const n0=messageArchive.length, c0=sentCount;
       const b0=backupArchiveEntryToGoogleSheet, r0=registerReplyLink;
-      backupArchiveEntryToGoogleSheet=function(){ return Promise.resolve(); }; registerReplyLink=function(){ return Promise.resolve(); };
+      // رابط الرد يُسجَّل فوراً عند فتح المحادثة (حتى لا يصل ولي الأمر «رابط غير صالح» إن لم تُضغط «أُرسلت»)؛ الأرشيف يبقى مؤجلاً للتأكيد
+      backupArchiveEntryToGoogleSheet=function(){ return Promise.resolve(); };
       let res; try{ res=fn.apply(this,arguments); } finally { backupArchiveEntryToGoogleSheet=b0; registerReplyLink=r0; }
       const added=messageArchive.length-n0;
       if(added>0){
