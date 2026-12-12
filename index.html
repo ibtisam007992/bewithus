@@ -7103,7 +7103,7 @@ ${history ? `- سجل الرسائل السابقة لهذه الطالبة:\n${
             adminState.code = document.getElementById('adm-code').value.trim() || adminState.code;
             const r = await adminCall('list');
             if (!r.ok) { document.getElementById('adm-err').innerText = r.error || 'تعذر الفتح'; return; }
-            adminState.accounts = r.accounts; adminState.shared = r.shared;
+            adminState.accounts = r.accounts; adminState.shared = r.shared; adminState.outboxOn = !!r.outboxOn;
             document.getElementById('adm-lock').style.display = 'none';
             document.getElementById('adm-main').style.display = 'block';
             adminRender();
@@ -7120,11 +7120,19 @@ ${history ? `- سجل الرسائل السابقة لهذه الطالبة:\n${
             const q = normalizeStaffName(document.getElementById('adm-search').value || '');
             const rows = a.filter(x => !q || normalizeStaffName(x.name).includes(q));
             document.getElementById('adm-list').innerHTML = !rows.length ? '<div class="xw-empty">لا توجد حسابات بعد — اضغطي «إنشاء حسابات لجميع الموظفات».</div>' :
-                `<table class="xw-table"><thead><tr><th>الاسم</th><th>الدور</th><th>آخر دخول</th><th>الحالة</th><th></th></tr></thead><tbody>${rows.map(x => `
-                    <tr><td><b>${pilotEsc(x.name)}</b></td><td>${pilotEsc(roleLabel(x.role))}</td><td>${pilotEsc(x.lastLogin || '—')}</td>
+                `<table class="xw-table"><thead><tr><th>الاسم</th><th>الدور</th><th>آخر دخول</th><th>الحالة</th>${adminState.outboxOn ? '<th>📤 الصادر الموحّد</th>' : ''}<th></th></tr></thead><tbody>${rows.map(x => `
+                    <tr><td><b>${pilotEsc(x.name)}</b></td><td>${pilotEsc(roleLabel(x.role))}</td><td>${pilotEsc(x.lastLogin || '—')}</td>${adminState.outboxOn ? `<td style="white-space:nowrap">${x.dispatch && !x.dispatchByName ? '<span class="xw-chip positive">✓ حسب الدور</span>' : `<button class="xw-btn ${x.dispatchByName ? 'ok' : ''}" onclick='adminSetDispatcher(${JSON.stringify(x.name)}, ${!x.dispatchByName})'>${x.dispatchByName ? '✓ مُرسِلة — إزالة' : 'إضافة مُرسِلة'}</button>`}</td>` : ''}
                     <td>${x.active ? (x.mustChange ? '<span class="xw-chip concern">كلمة مؤقتة</span>' : '<span class="xw-chip positive">فعّال</span>') : '<span class="xw-chip absence">موقوف</span>'}</td>
                     <td style="white-space:nowrap"><button class="xw-btn" onclick='adminReset(${JSON.stringify(x.name)})'>كلمة مرور جديدة</button>
                         <button class="xw-btn ${x.active ? 'warn' : 'ok'}" onclick='adminSetActive(${JSON.stringify(x.name)}, ${!x.active})'>${x.active ? 'إيقاف' : 'تفعيل'}</button></td></tr>`).join('')}</tbody></table>`;
+        }
+        async function adminSetDispatcher(name, on) {
+            if (scriptV < 24) { showToast('حدّثي سكربت الردود إلى الإصدار 24 أولاً', true); return; }
+            if (on && !confirm(`ستتمكن ${name} من فتح «الصادر الموحّد» وإرسال رسائل المعلمات من رقم المدرسة. متابعة؟`)) return;
+            const r = await adminCall('setDispatcher', { name, on });
+            if (!r.ok) { showToast(r.error || 'تعذر الحفظ', true); return; }
+            showToast(on ? `أُضيفت ${name} للمرسِلات عبر الصادر الموحّد ✓ (يظهر لها بعد تحديث المنصة)` : `أُزيلت ${name} من المرسِلات`);
+            adminLoad();
         }
         function showCreated(list, title) {
             const box = document.getElementById('adm-created');
@@ -10053,8 +10061,41 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
     }catch(e){ showToast('تعذر الاتصال بالخادم',true); }
   };
 
+  // ---- تنبيه المرسِلات بوجود رسائل بانتظار الإرسال من رقم المدرسة ----
+  const baseTitle = document.title;
+  let lastNotified = -1, bannerHidden = 0;
+  function notifyPending(){
+    const n = (U.on && U.canDispatch) ? (U.pending||0) : 0;
+    try{ document.title = n ? `(${n}) ${baseTitle}` : baseTitle; }catch(e){}
+    try{ if(navigator.setAppBadge){ n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } }catch(e){}
+    let bar=document.getElementById('uni-alert');
+    if(!n){ if(bar) bar.style.display='none'; lastNotified=0; return; }
+    if(!bar){
+      bar=document.createElement('div'); bar.id='uni-alert'; bar.setAttribute('role','status');
+      bar.style.cssText='position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9998;background:#7b1e2b;color:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 10px 28px -8px rgba(60,10,20,.55);display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:min(94vw,640px);font-size:15px;border:2px solid #b08d57';
+      document.body.appendChild(bar);
+    }
+    const canAsk = ('Notification' in window) && Notification.permission==='default';
+    bar.innerHTML=`<span style="flex:1">📤 لديكِ <b>${n}</b> ${n===1?'رسالة':'رسائل'} بانتظار الإرسال من رقم المدرسة</span>`+
+      `<button type="button" style="background:#fff;color:#7b1e2b;border:0;border-radius:10px;padding:7px 12px;font:inherit;font-weight:700;cursor:pointer" onclick="knUniOpen('pending')">فتح الصادر</button>`+
+      (canAsk?`<button type="button" style="background:transparent;color:#fff;border:1px solid #e8d6b5;border-radius:10px;padding:7px 10px;font:inherit;cursor:pointer" onclick="knUniAskNotify()">🔔 تفعيل التنبيهات</button>`:'')+
+      `<button type="button" aria-label="إخفاء" style="background:transparent;color:#fff;border:0;font-size:18px;cursor:pointer" onclick="knUniHideAlert()">×</button>`;
+    if(n>bannerHidden) bar.style.display='flex';
+    if(n>lastNotified && lastNotified>=0){
+      try{ if(('Notification' in window) && Notification.permission==='granted' && document.hidden){
+        const t='الصادر الموحّد — كُن معنا', body=`${n} ${n===1?'رسالة':'رسائل'} بانتظار الإرسال لأولياء الأمور من رقم المدرسة`;
+        if(navigator.serviceWorker && navigator.serviceWorker.ready) navigator.serviceWorker.ready.then(r=>r.showNotification(t,{body,tag:'kn-outbox',renotify:true,icon:'icon-192.png'})).catch(()=>{ new Notification(t,{body,tag:'kn-outbox'}); });
+        else new Notification(t,{body,tag:'kn-outbox'});
+      } }catch(e){}
+    }
+    lastNotified=n;
+  }
+  window.knUniHideAlert=function(){ bannerHidden=U.pending||0; const b=document.getElementById('uni-alert'); if(b) b.style.display='none'; };
+  window.knUniAskNotify=function(){ try{ Notification.requestPermission().then(p=>{ showToast(p==='granted'?'🔔 فُعّلت التنبيهات: ستصلكِ عند وصول رسائل جديدة للصادر':'لم تُفعّل التنبيهات (يمكن تفعيلها من إعدادات المتصفح)', p!=='granted'); notifyPending(); }); }catch(e){} };
+  const _fab0 = fab; fab = function(){ _fab0(); try{ notifyPending(); }catch(e){} };
+
   window.knUniRefresh = refresh;
-  function boot(){ refresh(); setInterval(refresh, 120000); }
+  function boot(){ refresh(); let tick=0; setInterval(()=>{ tick++; if(U.canDispatch || (!document.hidden && tick%2===0)) refresh(); }, 60000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refresh(); }); }
   const start = () => { if(typeof scriptReady!=='undefined' && scriptReady && scriptReady.then) scriptReady.then(()=>setTimeout(boot,800)); else setTimeout(boot,3000); };
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
   if(typeof applyStaffLogin==='function'){ const a=applyStaffLogin; applyStaffLogin=function(){ const r=a.apply(this,arguments); setTimeout(refresh,1500); return r; }; window.applyStaffLogin=applyStaffLogin; }
