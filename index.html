@@ -10540,6 +10540,124 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
   try{ generateAiCard=window.generateAiCard; }catch(e){}
 })();
 </script>
+<style id="kn-replies-style">
+#rp-btn{position:relative;color:#1f5e4b !important}
+#rp-btn .rp-badge{position:absolute;top:-6px;left:-6px;background:#b4232f;color:#fff;border-radius:999px;font-size:10px;padding:1px 6px;line-height:1.4}
+#rp-btn .rp-badge:empty{display:none}
+#rp-btn.ring{animation:mlRing 1s ease 2}
+#rp-dialog .rp-item{border:1px solid #e7dfd3;border-radius:14px;padding:12px 14px;margin:8px 0;background:#fff}
+#rp-dialog .rp-item.new{border-color:#1f5e4b;background:#f2f8f5;box-shadow:inset 4px 0 0 #1f5e4b}
+#rp-dialog .rp-head{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline;justify-content:space-between}
+#rp-dialog .rp-st{font-weight:700;color:#5e1822}
+#rp-dialog .rp-meta{color:#7a6f68;font-size:12.5px}
+#rp-dialog .rp-reply{margin:8px 0 4px;font-size:15.5px;line-height:1.7;white-space:pre-wrap;color:#1d2a24}
+#rp-dialog .rp-prev{color:#8a8077;font-size:12.5px;border-top:1px dashed #e7dfd3;padding-top:6px;margin-top:6px}
+#rp-dialog .rp-tag{font-size:11.5px;border-radius:999px;padding:1px 8px;background:#efe7da;color:#6b4e2a}
+#rp-dialog .rp-tag.new{background:#1f5e4b;color:#fff}
+#rp-toast{position:fixed;bottom:84px;left:16px;z-index:9997;max-width:min(92vw,380px);background:#1f5e4b;color:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 12px 30px -10px rgba(10,40,30,.55);cursor:pointer;font-size:14.5px;line-height:1.6;border:2px solid #b08d57}
+#rp-toast b{color:#ffe7b0}
+@media (prefers-reduced-motion:reduce){#rp-btn.ring{animation:none}}
+</style>
+<div id="rp-dialog" class="xw-overlay" role="dialog" aria-modal="true" aria-labelledby="rp-title" onclick="if(event.target===this)closeDialog('rp-dialog')">
+  <div class="xw-panel" style="max-width:720px">
+    <div class="xw-head"><h3 id="rp-title">💬 ردود أولياء الأمور على رسائلكِ</h3><button class="xw-x" onclick="closeDialog('rp-dialog')" aria-label="إغلاق">✕</button></div>
+    <div class="xw-body">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
+        <input type="search" id="rp-q" placeholder="🔎 بحث باسم الطالبة أو نص الرد" oninput="knRepRender()" style="flex:1;min-width:180px;padding:9px 12px;border:1px solid #d9d1c4;border-radius:10px;font:inherit">
+        <button type="button" class="xw-btn" id="rp-notify-btn" onclick="knRepAskNotify()" style="display:none">🔔 تفعيل التنبيهات</button>
+        <button type="button" class="xw-btn" onclick="knRepLoad(true)">🔄 تحديث</button>
+      </div>
+      <p class="xw-meta" id="rp-sum"></p>
+      <div id="rp-list"></div>
+    </div>
+  </div>
+</div>
+<script>
+/* تنبيه المعلمات بردود أولياء الأمور (سكربت v25): زر بعدد الردود الجديدة، قائمة الردود، وتنبيه عند وصول رد جديد */
+(function(){
+  let items=[], timer=null, lastTop='', firstLoad=true;
+  const ok=()=>typeof scriptV!=='undefined'&&scriptV>=25&&typeof staffSession!=='undefined'&&staffSession&&typeof loggedInStaff!=='undefined'&&loggedInStaff;
+  const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const p2=n=>String(n).padStart(2,'0');
+  const keyDate=d=>`${d.getFullYear()}/${p2(d.getMonth()+1)}/${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+  const seenKey=()=>'kn_rep_seen|'+((loggedInStaff&&loggedInStaff.name)||'');
+  function seen(){ let s=''; try{ s=localStorage.getItem(seenKey())||''; }catch(e){} if(!s){ s=keyDate(new Date(Date.now()-3*864e5)); try{ localStorage.setItem(seenKey(),s); }catch(e){} } return s; }
+  function markSeen(){ const top=items[0]&&items[0].replyAt; if(top){ try{ localStorage.setItem(seenKey(),top); }catch(e){} } setBadge(0); }
+  const unseen=()=>{ const s=seen(); return items.filter(x=>x.replyAt>s); };
+  const niceDate=s=>{ const m=String(s||'').match(/(\d{4})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2})/); if(!m) return s||''; const d=new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5]); const today=new Date(); const y=new Date(Date.now()-864e5);
+    const hm=`${m[4]}:${m[5]}`; if(d.toDateString()===today.toDateString()) return 'اليوم '+hm; if(d.toDateString()===y.toDateString()) return 'أمس '+hm; return `${+m[3]}/${+m[2]} ${hm}`; };
+
+  function addButton(){
+    const pill=document.getElementById('login-user-pill'); if(!pill||document.getElementById('rp-btn')) return;
+    const b=document.createElement('button'); b.type='button'; b.id='rp-btn'; b.innerHTML='💬 ردود أولياء الأمور<span class="rp-badge" id="rp-badge"></span>'; b.onclick=()=>knRepOpen();
+    const ref=document.getElementById('mail-btn')||[...pill.querySelectorAll('button')][0]; pill.insertBefore(b,ref||null);
+    b.style.display='none';
+  }
+  function setBadge(n){ const bd=document.getElementById('rp-badge'); if(bd) bd.textContent=n>0?String(n):''; }
+  function popToast(list){
+    let t=document.getElementById('rp-toast'); if(!t){ t=document.createElement('div'); t.id='rp-toast'; t.setAttribute('role','status'); t.onclick=()=>{ t.remove(); knRepOpen(); }; document.body.appendChild(t); }
+    const x=list[0];
+    t.innerHTML = list.length===1 ? `💬 ردّ ولي أمر الطالبة <b>${esc(x.student)}</b>${x.subject?' ('+esc(x.subject)+')':''}:<br>«${esc(String(x.reply).slice(0,90))}${x.reply.length>90?'…':''}»<br><small>اضغطي لعرض الردود</small>`
+      : `💬 وصلتكِ <b>${list.length}</b> ردود جديدة من أولياء الأمور، آخرها عن الطالبة <b>${esc(x.student)}</b><br><small>اضغطي لعرضها</small>`;
+    clearTimeout(t._h); t._h=setTimeout(()=>{ try{ t.remove(); }catch(e){} },12000);
+    const b=document.getElementById('rp-btn'); if(b){ b.classList.remove('ring'); void b.offsetWidth; b.classList.add('ring'); }
+    try{ if(('Notification' in window)&&Notification.permission==='granted'&&document.hidden){
+      const title='ردّ من ولي أمر — كُن معنا', body=list.length===1?`ولي أمر ${x.student}: ${String(x.reply).slice(0,120)}`:`${list.length} ردود جديدة من أولياء الأمور`;
+      if(navigator.serviceWorker&&navigator.serviceWorker.ready) navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,tag:'kn-replies',renotify:true,icon:'icon-192.png'})).catch(()=>{ new Notification(title,{body,tag:'kn-replies'}); });
+      else new Notification(title,{body,tag:'kn-replies'});
+    } }catch(e){}
+  }
+  window.knRepLoad=async function(render){
+    if(!ok()) return;
+    try{
+      const r=await api('myReplies',{limit:80}); if(!r||!r.ok) return;
+      items=r.items||[];
+      const top=items[0]?items[0].replyAt:'';
+      const un=unseen();
+      if(!firstLoad && top && top>lastTop){ const fresh=items.filter(x=>x.replyAt>lastTop); if(fresh.length) popToast(fresh); }
+      else if(firstLoad && un.length) popToast(un);
+      firstLoad=false; lastTop=top||lastTop;
+      const dlgOpen=document.getElementById('rp-dialog').classList.contains('open');
+      if(dlgOpen){ knRepRender(); markSeen(); } else setBadge(un.length);
+      if(render) knRepRender();
+    }catch(e){}
+  };
+  window.knRepRender=function(){
+    const list=document.getElementById('rp-list'); if(!list) return;
+    const s=seen(); const q=String(document.getElementById('rp-q').value||'').trim();
+    const rows=q?items.filter(x=>(x.student+' '+x.reply+' '+x.subject).indexOf(q)!==-1):items;
+    document.getElementById('rp-sum').textContent = items.length ? `آخر ${items.length} ردّاً على رسائلكِ${unseen().length?' — الجديدة منها مميّزة باللون الأخضر':''}` : '';
+    const nb=document.getElementById('rp-notify-btn'); if(nb) nb.style.display=(('Notification' in window)&&Notification.permission==='default')?'':'none';
+    list.innerHTML = !items.length ? '<div class="xw-empty">لا توجد ردود من أولياء الأمور على رسائلكِ بعد.<br>تظهر هنا تلقائياً عندما يردّ ولي الأمر عبر رابط الرد أو على واتساب المدرسة.</div>'
+      : (rows.map(x=>{ const isNew=x.replyAt>s; return `<div class="rp-item ${isNew?'new':''}">
+          <div class="rp-head"><span class="rp-st">${esc(x.student)}${x.subject?` <span class="rp-meta">· ${esc(x.subject)}</span>`:''}</span>
+          <span class="rp-meta">${isNew?'<span class="rp-tag new">جديد</span> ':''}<span class="rp-tag">${esc(x.source)}</span> ${esc(niceDate(x.replyAt))}</span></div>
+          <div class="rp-reply">${esc(x.reply)}</div>
+          ${x.rating?`<div class="rp-meta">تقييم الرضا: ${'★'.repeat(Math.max(0,Math.min(5,x.rating)))}</div>`:''}
+          ${x.preview?`<div class="rp-prev">ردّاً على رسالتكِ (${esc(niceDate(x.sentAt))}): ${esc(x.preview)}</div>`:''}
+        </div>`; }).join('') || '<div class="xw-empty">لا توجد نتائج</div>');
+  };
+  window.knRepOpen=function(){
+    if(!ok()){ showToast('تحتاج هذه الميزة تحديث سكربت الردود إلى الإصدار 25',true); return; }
+    const t=document.getElementById('rp-toast'); if(t) t.remove();
+    const dlg=document.getElementById('rp-dialog'); if(dlg.parentElement!==document.body) document.body.appendChild(dlg);
+    openDialog('rp-dialog'); knRepRender();
+    knRepLoad(true).then(markSeen); markSeen();
+  };
+  window.knRepAskNotify=function(){ try{ Notification.requestPermission().then(p=>{ showToast(p==='granted'?'🔔 فُعّلت التنبيهات: سيصلكِ إشعار عند ورود رد جديد':'لم تُفعّل التنبيهات (يمكن تفعيلها من إعدادات المتصفح)', p!=='granted'); knRepRender(); }); }catch(e){} };
+  function start(){
+    addButton(); const b=document.getElementById('rp-btn');
+    if(!ok()){ if(b) b.style.display='none'; if(timer){ clearInterval(timer); timer=null; } return; }
+    if(b) b.style.display=''; firstLoad=true; lastTop=''; knRepLoad(false);
+    if(timer) clearInterval(timer); timer=setInterval(()=>{ if(!document.hidden) knRepLoad(false); },120000);
+  }
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden && ok()) knRepLoad(false); });
+  const go=()=>{ if(typeof scriptReady!=='undefined'&&scriptReady&&scriptReady.then) scriptReady.then(()=>setTimeout(start,1200)); else setTimeout(start,3000); };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',go); else go();
+  if(typeof applyStaffLogin==='function'){ const a=applyStaffLogin; applyStaffLogin=function(){ const r=a.apply(this,arguments); setTimeout(start,1800); return r; }; window.applyStaffLogin=applyStaffLogin; }
+  if(typeof logoutStaff==='function'){ const lo=logoutStaff; logoutStaff=function(){ const r=lo.apply(this,arguments); setTimeout(start,300); return r; }; window.logoutStaff=logoutStaff; }
+})();
+</script>
 <style id="omani-official-theme">
 /* ===== الهوية الرسمية: ألوان هادئة بطابع حكومي عُماني (عنابي، أخضر، ذهبي رملي) ===== */
 :root{--om-maroon:#7b1e2b;--om-maroon-d:#5e1822;--om-green:#2f5d50;--om-gold:#b08d57;--om-sand:#f4f2ee;--om-ink:#1f1d1b;--om-muted:#6b665f;--om-line:#e5e0d8}
