@@ -166,8 +166,9 @@ textarea{width:100%;font:inherit;font-size:16px;border:1.5px solid #d8cfc4;borde
     if (!rating) { err.textContent = 'اختاروا التقييم بالنجوم قبل الإرسال.'; $('starHint').style.color = '#b4232f'; stars.scrollIntoView({ behavior:'smooth', block:'center' }); return; }
     btn.disabled = true; btn.textContent = 'جاري الإرسال…'; err.textContent = '';
     var reset = function(msg){ btn.disabled = false; btn.textContent = 'إرسال الرد والتقييم'; err.textContent = msg; };
-    call({ action:'replySubmit', token: token, text: text }, 25000).then(function(d){
+    call({ action:'replySubmit', token: token, text: text, n: rating }, 25000).then(function(d){
       if (!(d && d.ok)) { reset((d && d.error && d.error !== 'bad') ? d.error : 'تعذّر الإرسال، حاولوا مرة أخرى.'); return; }
+      if (d.rated) { $('rated').hidden = false; show('done'); return; }   // سكربت v26+: الرد والتقييم حُفظا معاً
       return call({ action:'replyRate', token: token, n: rating }, 20000).then(function(r){
         $('rated').hidden = !(r && r.ok); show('done');
       }, function(){ $('rated').hidden = true; show('done'); });
