@@ -55,19 +55,17 @@ textarea{width:100%;font:inherit;font-size:16px;border:1.5px solid #d8cfc4;borde
     <div class="quick" id="quick"></div>
     <label for="t" class="label" id="tlabel">أو اكتبوا ردكم:</label>
     <textarea id="t" rows="4" maxlength="1000" placeholder="اكتبوا ردكم هنا"></textarea>
-    <button type="button" id="send" class="send">إرسال الرد</button>
+    <p class="label">ما مدى رضاكم عن تواصل المدرسة معكم؟ <span style="color:#b4232f">*</span></p>
+    <div class="stars" id="stars" role="radiogroup" aria-label="تقييم الرضا من 1 إلى 5"></div>
+    <p class="muted" id="starHint" style="text-align:center;margin:2px 0 0">اضغطوا على عدد النجوم (مطلوب)</p>
+    <button type="button" id="send" class="send">إرسال الرد والتقييم</button>
     <p id="err" class="err"></p>
   </div>
 
   <div class="card done" id="done" hidden>
     <h1>شكراً لكم</h1>
     <p>وصل ردّكم إلى المدرسة، ونقدّر تعاونكم.</p>
-    <div id="rate">
-      <p class="label">ما مدى رضاكم عن تواصل المدرسة معكم؟</p>
-      <div class="stars" id="stars"></div>
-      <p class="muted">اختياري — اضغطوا على عدد النجوم</p>
-    </div>
-    <p id="rated" class="rated" hidden>شكراً لتقييمكم ✓</p>
+    <p class="rated" id="rated">وصل تقييمكم أيضاً، شكراً لكم ✓</p>
     <a class="btn2" id="history" href="#" hidden>سجل رسائل المدرسة لابنتكم</a>
   </div>
 
@@ -145,28 +143,35 @@ textarea{width:100%;font:inherit;font-size:16px;border:1.5px solid #d8cfc4;borde
     show('form');
   }
 
+  // الإرسال لا يتم إلا بعد اختيار/كتابة الرد واختيار التقييم بالنجوم
+  var stars = $('stars'), rating = 0;
+  var LABELS = ['', 'غير راضٍ', 'راضٍ قليلاً', 'راضٍ', 'راضٍ جداً', 'راضٍ تماماً'];
+  [1,2,3,4,5].forEach(function(n){
+    var s = document.createElement('button'); s.type = 'button'; s.className = 'star'; s.textContent = '★';
+    s.setAttribute('role', 'radio'); s.setAttribute('aria-checked', 'false'); s.setAttribute('aria-label', n + ' من 5 — ' + LABELS[n]);
+    s.addEventListener('click', function(){
+      rating = n;
+      Array.prototype.forEach.call(stars.children, function(x, i){ x.classList.toggle('on', i < n); x.setAttribute('aria-checked', String(i === n - 1)); });
+      $('starHint').textContent = LABELS[n] + ' (' + n + ' من 5)'; $('starHint').style.color = '#1f5e4b';
+      if ($('err').textContent.indexOf('التقييم') !== -1) $('err').textContent = '';
+    });
+    stars.appendChild(s);
+  });
+
   $('send').addEventListener('click', function(){
     var text = ((chosen ? chosen + ' ' : '') + $('t').value).trim();
     var err = $('err'), btn = this;
-    if (!text) { err.textContent = 'اختاروا رداً جاهزاً أو اكتبوا ردكم.'; return; }
+    if (!text && !rating) { err.textContent = 'اختاروا رداً أو اكتبوه، ثم اختاروا التقييم بالنجوم.'; return; }
+    if (!text) { err.textContent = 'اختاروا رداً جاهزاً أو اكتبوا ردكم أولاً.'; return; }
+    if (!rating) { err.textContent = 'اختاروا التقييم بالنجوم قبل الإرسال.'; $('starHint').style.color = '#b4232f'; stars.scrollIntoView({ behavior:'smooth', block:'center' }); return; }
     btn.disabled = true; btn.textContent = 'جاري الإرسال…'; err.textContent = '';
+    var reset = function(msg){ btn.disabled = false; btn.textContent = 'إرسال الرد والتقييم'; err.textContent = msg; };
     call({ action:'replySubmit', token: token, text: text }, 25000).then(function(d){
-      if (d && d.ok) { show('done'); return; }
-      btn.disabled = false; btn.textContent = 'إرسال الرد'; err.textContent = (d && d.error && d.error !== 'bad') ? d.error : 'تعذّر الإرسال، حاولوا مرة أخرى.';
-    }).catch(function(){ btn.disabled = false; btn.textContent = 'إرسال الرد'; err.textContent = 'تعذّر الإرسال. تأكدوا من الإنترنت وحاولوا مرة أخرى.'; });
-  });
-
-  var stars = $('stars');
-  [1,2,3,4,5].forEach(function(n){
-    var s = document.createElement('button'); s.type = 'button'; s.className = 'star'; s.textContent = '★'; s.setAttribute('aria-label', n + ' من 5');
-    s.addEventListener('click', function(){
-      Array.prototype.forEach.call(stars.children, function(x, i){ x.classList.toggle('on', i < n); x.disabled = true; });
-      call({ action:'replyRate', token: token, n: n }).then(function(d){
-        if (d && d.ok) { $('rate').hidden = true; $('rated').hidden = false; }
-        else Array.prototype.forEach.call(stars.children, function(x){ x.disabled = false; });
-      }).catch(function(){ Array.prototype.forEach.call(stars.children, function(x){ x.disabled = false; }); });
-    });
-    stars.appendChild(s);
+      if (!(d && d.ok)) { reset((d && d.error && d.error !== 'bad') ? d.error : 'تعذّر الإرسال، حاولوا مرة أخرى.'); return; }
+      return call({ action:'replyRate', token: token, n: rating }, 20000).then(function(r){
+        $('rated').hidden = !(r && r.ok); show('done');
+      }, function(){ $('rated').hidden = true; show('done'); });
+    }).catch(function(){ reset('تعذّر الإرسال. تأكدوا من الإنترنت وحاولوا مرة أخرى.'); });
   });
 })();
 </script>
