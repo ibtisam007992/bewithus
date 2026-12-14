@@ -10567,8 +10567,20 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
         <button type="button" class="xw-btn" id="rp-notify-btn" onclick="knRepAskNotify()" style="display:none">🔔 تفعيل التنبيهات</button>
         <button type="button" class="xw-btn" onclick="knRepLoad(true)">🔄 تحديث</button>
       </div>
-      <p class="xw-meta" id="rp-sum"></p>
-      <div id="rp-list"></div>
+      <div class="uni-tabs" style="display:flex;gap:6px;margin:4px 0 8px;flex-wrap:wrap">
+        <button type="button" class="xw-btn primary" id="rp-tab-list" onclick="knRepTab('list')">الردود الواصلة</button>
+        <button type="button" class="xw-btn" id="rp-tab-wa" onclick="knRepTab('wa')">📝 ردود وصلتني على واتساب جوالي</button>
+      </div>
+      <div id="rp-wa" style="display:none">
+        <p class="xw-meta">هذه رسائلكِ التي لا يوجد عليها ردّ مسجّل. إن ردّ عليكِ ولي الأمر في واتساب جوالكِ (خصوصاً قبل اعتماد رقم المدرسة) حدّدي الرسالة واضغطي «تسجيل»، فيُحتسب الرد في نسبة الرد. سجّلي فقط ما ردّ عليه ولي الأمر فعلاً.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0">
+          <input type="search" id="rp-wa-q" placeholder="🔎 اسم الطالبة أو الرقم" oninput="knWaRender()" style="flex:1;min-width:160px;padding:8px 12px;border:1px solid #d9d1c4;border-radius:10px;font:inherit">
+          <button type="button" class="xw-btn primary" onclick="knWaSave()">✅ تسجيل المحدد (<span id="rp-wa-n">0</span>)</button>
+        </div>
+        <div id="rp-wa-list"></div>
+      </div>
+      <div id="rp-main"><p class="xw-meta" id="rp-sum"></p>
+      <div id="rp-list"></div></div>
     </div>
   </div>
 </div>
@@ -10643,6 +10655,46 @@ body:has(.xw-overlay.open) #uni-fab{display:none !important}
     const dlg=document.getElementById('rp-dialog'); if(dlg.parentElement!==document.body) document.body.appendChild(dlg);
     openDialog('rp-dialog'); knRepRender();
     knRepLoad(true).then(markSeen); markSeen();
+  };
+  // ---- تسجيل الردود التي وصلت على واتساب المعلمة (سكربت v28) ----
+  let wa=[], waSel=new Set(), waLoaded=false;
+  window.knRepTab=function(t){
+    document.getElementById('rp-main').style.display=t==='list'?'':'none';
+    document.getElementById('rp-wa').style.display=t==='wa'?'':'none';
+    document.getElementById('rp-tab-list').classList.toggle('primary',t==='list');
+    document.getElementById('rp-tab-wa').classList.toggle('primary',t==='wa');
+    if(t==='wa') knWaLoad();
+  };
+  window.knWaLoad=async function(){
+    const box=document.getElementById('rp-wa-list');
+    if(typeof scriptV==='undefined'||scriptV<28){ box.innerHTML='<div class="xw-empty">تحتاج هذه الميزة تحديث سكربت الردود إلى الإصدار 28.</div>'; return; }
+    box.innerHTML='<div class="xw-empty">جاري تحميل رسائلكِ…</div>';
+    try{ const r=await api('myUnreplied',{}); wa=(r&&r.ok&&r.items)||[]; waLoaded=true; }catch(e){ wa=[]; }
+    waSel=new Set(); knWaRender();
+  };
+  window.knWaRender=function(){
+    const box=document.getElementById('rp-wa-list'); if(!box) return;
+    const q=String(document.getElementById('rp-wa-q').value||'').trim();
+    const qd=q.replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-0x0660)).replace(/\D/g,'');
+    const rows=q?wa.filter(x=>qd.length>=4?x.phone.indexOf(qd.slice(-8))!==-1:(x.student+' '+x.subject).indexOf(q)!==-1):wa;
+    document.getElementById('rp-wa-n').textContent=waSel.size;
+    box.innerHTML = !wa.length ? '<div class="xw-empty">لا توجد رسائل بلا رد — كل رسائلكِ عليها ردود مسجّلة 🎉</div>' :
+      `<p class="xw-meta">${wa.length} رسالة بلا رد مسجّل${rows.length!==wa.length?` — يظهر ${rows.length}`:''}</p>`+
+      rows.map(x=>`<label class="rp-item" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer">
+        <input type="checkbox" style="margin-top:5px;width:18px;height:18px" ${waSel.has(x.key)?'checked':''} onchange="knWaToggle(this,'${esc(x.key)}')">
+        <span style="flex:1"><span class="rp-head"><span class="rp-st">${esc(x.student)}${x.subject?` <span class="rp-meta">· ${esc(x.subject)}</span>`:''}</span><span class="rp-meta">${esc(niceDate(x.at))}</span></span>
+        <span class="rp-prev" style="display:block;border:0;padding:0">${esc(x.preview)}</span></span></label>`).join('');
+  };
+  window.knWaToggle=function(cb,key){ if(cb.checked) waSel.add(key); else waSel.delete(key); document.getElementById('rp-wa-n').textContent=waSel.size; };
+  window.knWaSave=async function(){
+    if(!waSel.size){ showToast('حدّدي الرسائل التي ردّ عليها ولي الأمر أولاً',true); return; }
+    const items=wa.filter(x=>waSel.has(x.key));
+    if(!confirm(`تأكيد: ولي الأمر ردّ عليكِ في واتساب على ${items.length} ${items.length===1?'رسالة':'رسائل'}؟`)) return;
+    try{
+      const r=await api('markWaReplies',{items});
+      if(r&&r.ok){ showToast(`سُجّل ${r.saved} ردّاً ✓ ويُحتسب في نسبة الرد`); wa=wa.filter(x=>!waSel.has(x.key)); waSel=new Set(); knWaRender(); }
+      else showToast((r&&r.error)||'تعذر التسجيل',true);
+    }catch(e){ showToast('تعذر التسجيل، حاولي مرة أخرى',true); }
   };
   window.knRepAskNotify=function(){ try{ Notification.requestPermission().then(p=>{ showToast(p==='granted'?'🔔 فُعّلت التنبيهات: سيصلكِ إشعار عند ورود رد جديد':'لم تُفعّل التنبيهات (يمكن تفعيلها من إعدادات المتصفح)', p!=='granted'); knRepRender(); }); }catch(e){} };
   function start(){
